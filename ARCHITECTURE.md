@@ -1,0 +1,70 @@
+# Architecture
+
+```
+Browser ── Next.js ──/api proxy──> FastAPI ── Genie agent ──HTTP + user token──┐
+                                      │                                        │
+Claude, Cursor, Inspector, evals ─────┼──────────── bearer token ───────────> /mcp
+                                      │                                        │
+                                      └────> services: catalog, cart, orders, guardrails, groups
+                                                               │
+                                                        repositories ──> MongoDB Atlas
+```
+
+**The rule everything follows:** safety lives in `services/`, below the MCP layer. Genie is an ordinary MCP client that connects to `/mcp` over HTTP with a ten-minute token for the current user. It has no private route to an order, so a rule that holds for Genie holds for every other client.
+
+## Backend layers (`backend/src/app`)
+
+| Folder | Job |
+|---|---|
+| `api/` | HTTP routes, login check, rate limits, server-sent events |
+| `mcp_server/` | The ten MCP tools, typed in and out, and the client Genie uses |
+| `agent/` | Genie: conversation loop, prompt, and the rules that don't depend on a model |
+| `services/` | Business rules |
+| `repositories/` | MongoDB reads and writes, no rules |
+| `integrations/` | Gemini, behind an interface the tests can replace |
+
+## Why the confirmation id lives in code
+
+A prompt can be argued with. A database row can't. `preview_order` stores a confirmation holding a hash of the user, cart version, every dish, quantity and price, the total and the address. `place_order` looks up that row, rebuilds the hash from the current cart and compares.
+
+- **Single use, no races.** Using up the id, creating the order and emptying the cart are one MongoDB transaction. A unique index on `orders.confirmation_id` backs it up. Six simultaneous calls make one order (`test_simultaneous_placement_makes_one_order`).
+- **Expires** after 10 minutes. A newer preview replaces it, and any cart change voids it.
+- **Above ₹2,000** the first `place_order` is always refused, even if the caller sets `confirm_high_value` straight away. Only a later call can succeed.
+
+**What this can't prove:** in someone else's assistant, the server can't know that a person, and not the model, said yes. It guarantees that a preview happened and that the order matches it. In Genie we close that gap: `place_order` is never given to the model. Code places the order, and only when the user's whole message is a plain yes to the preview they were just shown. "Yes but make it two" counts as an edit.
+
+## How Genie decides to ask or act
+
+1. **Code first.** A plain yes or no to a preview, and "make it two" with nothing to refer to, never reach the model.
+2. **Then the prompt's test:** act if the message gives anything to search on, such as a dish, cuisine, taste, price or time. Ask one question if it gives nothing.
+3. **Impossible requests.** When a search finds nothing, the server drops filters one at a time to find the real reason, and returns it with safe alternatives. 16 of the 40 sample intents can't be met as worded, and this stops the model from guessing or searching in circles.
+4. **Always preview.** If the model changes the cart and forgets to preview, code does it.
+
+Limits the user states ("under 300", "no peanuts") are read by code and attached to every search and cart call. The model can't forget or loosen them.
+
+## Guardrails
+
+- **Allergens** (`services/guardrails.py`): a dish is safe, blocked or unknown, and unknown counts as unsafe. The dataset has no fish label, so Fish Fry is caught by name. An allergen the menus don't track at all, such as sesame, blocks every dish, because nothing can be cleared.
+- **Checked four times:** search, add, preview and placement. Changing your profile after a preview still counts.
+- **Prompt injection:** eight restaurant descriptions contain instructions. Descriptions never leave `services/catalog.py`. Clients get a summary written from the structured fields. No tool accepts an address.
+- **Restaurant names mislead too:** Biryani Express 93 sells street food, so names don't count as evidence of what is on the menu.
+
+## Decisions worth knowing
+
+- **Opening hours.** `is_open` decides whether a restaurant can take orders. `open_hours` is shown but not enforced, because the dataset treats `is_open` as the authority.
+- **The bill.** Item total, plus delivery (₹15 up to 3 km, ₹25 up to 7 km, ₹35 beyond), plus 5% GST. Limits like "under 300" apply to the full bill.
+- **ETA.** Longest prep time in the cart, plus straight-line distance at 25 km/h.
+- **Usual budget** only warns. A limit stated in the conversation is enforced.
+- **Group orders.** Each dish is checked against the person eating it. Only the group service can say who that is, so an MCP client can't use it to get around a profile.
+
+## Data model
+
+`users`, `restaurants`, `dishes`, `carts` (one per user, versioned), `confirmations`, `orders` (with a status timeline), `conversations`, `groups`, `audit_events` (kept 30 days). Test users delete themselves after 7 days.
+
+The order simulator keeps its state in MongoDB, and each step only applies if the order is still in the expected state. Restarts and cancellations are safe.
+
+## Known limits
+
+- Rate limits are kept in memory, so they are per process.
+- Voice needs a browser with the Web Speech API, such as Chrome.
+- MCP sign-in uses bearer tokens, not OAuth, so apps that only support OAuth connectors need the `mcp-remote` bridge shown in the README.

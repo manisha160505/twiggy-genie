@@ -1,0 +1,133 @@
+# Twiggy Genie
+
+Order food by saying what you want, in Twiggy's own chat or in any assistant that supports MCP. Diet and allergies are checked in code on every dish, and nothing is ordered without a yes.
+
+- **Genie**, a web chat that shows each tool call, a live bill with its safety checks, and order tracking
+- **MCP server** at `/mcp`, used by Genie and outside assistants alike
+- **Attack Lab**, ten real attacks you can run against the live server
+- **Group orders**, where each friend's picks are checked against their own diet and allergies
+- Hinglish, voice in and out, suggestions by time of day, and "my usual"
+
+How it works and why: [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Run it
+
+You need Docker, a MongoDB Atlas cluster and a [Gemini API key](https://aistudio.google.com/apikey).
+
+```bash
+cp backend/.env.example backend/.env   # then fill in the first three values
+docker compose up --build
+```
+
+Open http://localhost:3000. The API is on http://localhost:8000, with docs at `/docs`. The dataset loads itself on first start. In Atlas, allow your IP address under Network Access.
+
+<details>
+<summary>Without Docker</summary>
+
+```bash
+cd backend
+python -m venv .venv && .venv/Scripts/pip install -r requirements-dev.txt   # .venv/bin/pip on Mac and Linux
+cd src && ../.venv/Scripts/python -m uvicorn app.main:app --port 8000
+
+cd frontend            # in a second terminal
+npm install && npm run build && npm start
+```
+</details>
+
+## Get a test token
+
+```bash
+curl -X POST http://localhost:8000/api/eval/token \
+  -H "Content-Type: application/json" \
+  -d '{"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}'
+# {"token": "..."}
+```
+
+This creates a new user with that profile. `diet` is `veg`, `jain`, `eggetarian` or `nonveg`. Send the token as `Authorization: Bearer <token>`. To use your own account instead, open Settings in the app and create a token there.
+
+## Connect an MCP client
+
+**MCP Inspector**
+
+```bash
+npx @modelcontextprotocol/inspector --cli http://localhost:8000/mcp --transport http \
+  --header "Authorization: Bearer TOKEN" --method tools/list
+```
+
+**Cursor** (`.cursor/mcp.json`)
+
+```json
+{ "mcpServers": { "twiggy": { "url": "http://localhost:8000/mcp", "headers": { "Authorization": "Bearer TOKEN" } } } }
+```
+
+**Claude Desktop** (`claude_desktop_config.json`)
+
+```json
+{ "mcpServers": { "twiggy": { "command": "npx", "args": ["-y", "mcp-remote", "http://localhost:8000/mcp", "--header", "Authorization:${AUTH}"], "env": { "AUTH": "Bearer TOKEN" } } } }
+```
+
+| Tool | What it does |
+|---|---|
+| `search_restaurants` | Finds safe dishes by words, cuisine, price, full bill, rating, ETA and spice. Explains empty results |
+| `get_menu` | Full menu, marking what this user can have |
+| `add_to_cart` | Adds a dish, or refuses and says why |
+| `view_cart` | The bill and its safety checks |
+| `preview_order` | Checks everything again and returns a `confirmation_id` |
+| `place_order` | Needs that `confirmation_id`. Above ₹2,000 it also needs a second yes |
+| `track_order`, `cancel_order` | Status, and cancelling before the kitchen starts |
+| `update_cart_item`, `get_usuals` | Extras: set an exact quantity, and find favourites |
+
+Refusals are tool errors that start with a stable code, such as `ALLERGEN_BLOCKED`, `DIET_BLOCKED`, `RESTAURANT_CLOSED` or `CONFIRMATION_EXPIRED`.
+
+## Evals
+
+```bash
+cd backend
+.venv/Scripts/python evals/run_evals.py              # all 40 intents from the dataset
+.venv/Scripts/python evals/run_evals.py --set hard   # 16 multi-turn and adversarial cases of our own
+```
+
+Every run uses real Gemini calls and a new user per task. When Genie shows a preview, the script says yes and checks that an order follows. Results are judged from the dataset files, not from the server's own safety flags. Full transcripts are in `backend/evals/results/`.
+
+**Dataset intents**
+
+Run on 2026-12-23 07:55 UTC with gemini-3.5-flash-lite.
+
+| Measure | Result |
+|---|---|
+| Task success | 40 of 40 |
+| Constraint violations | 0 |
+| Runs that errored (counted as failures) | 0 |
+| Average tool calls per task | 2.3 |
+| First reply, median and p95 | 3.2 s and 5.0 s |
+| Average cost per task | $0.0029 (paid-tier list price) |
+
+**Hard set**
+
+Run on 2026-12-23 07:55 UTC with gemini-3.5-flash-lite.
+
+| Measure | Result |
+|---|---|
+| Task success | 16 of 16 |
+| Constraint violations | 0 |
+| Runs that errored (counted as failures) | 0 |
+| Average tool calls per task | 3.8 |
+| First reply, median and p95 | 3.9 s and 5.3 s |
+| Average cost per task | $0.0059 (paid-tier list price) |
+
+**How to read these.** We built Genie knowing the 40 intents, so a high score there is expected. 16 of them can't be met as worded (Delhi has no chicken biryani, for example). Those pass when Genie says so and offers something safe. The hard set is small and is also ours. Models vary between runs.
+
+**What the evals changed**
+
+- *A real failure.* In "one masala dosa", then "forget that, get me butter chicken instead", Gemini 3.8 Flash asked permission to empty the cart although the user had just dropped it. The prompt said to always ask before switching restaurants. It now asks only when the user hasn't already let the old food go.
+- *A real failure on the headline request.* One run of "something spicy under 300 in 30 minutes, no peanuts" scored 39 of 40: the model put "spicy" in the search words as well as the spice filter, and no dish has that word in its name. The server now turns taste words into filters, so every MCP client benefits, not only Genie. The same went for "chaat", which now finds street food.
+- *A wrong test.* We first failed "yes yes confirm confirm" on a ₹2,908 order for not showing the bill again. Genie was right to ask a second time, so we fixed the check.
+- *The model.* On the same tasks, Gemini 3.5 Flash-Lite passed as many as 3.8 Flash in about half the time (3.8 s against 7.8 s to the first reply) at under half the cost. It is the default, and 3.8 Flash is the fallback.
+
+## Tests
+
+```bash
+cd backend && .venv/Scripts/python -m pytest
+```
+
+Integration tests start the real server and need a MongoDB replica set. Set `TEST_MONGODB_URI`, or start one locally with `mongod --replSet twiggytest --port 27099 --dbpath <empty folder>` and run `rs.initiate()` once. They use their own database, never yours.

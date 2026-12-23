@@ -1,0 +1,9 @@
+argon2-cffi==25.1.0
+fastapi==0.168.4
+google-genai==3.12.0
+mcp==2.4.1
+pydantic==2.14.4
+pydantic-settings==2.16.4
+PyJWT==2.15.1
+pymongo[srv]==4.20.3
+uvicorn[standard]==0.58.0

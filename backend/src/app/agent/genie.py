@@ -1,0 +1,350 @@
+"""Genie's conversation loop.
+
+The model searches and edits the cart through MCP. It is never given place_order: this file places the order,
+and only when the user's own message is a plain yes to the preview they were just shown.
+"""
+
+import json
+import logging
+import time
+from collections.abc import AsyncIterator
+from datetime import timedelta
+from typing import Any, Protocol
+
+from google.genai import types
+
+from app.agent import intent_rules as rules
+from app.agent.prompts import build_system
+from app.core.exceptions import DomainError
+from app.core.security import new_id
+from app.integrations.gemini import ModelTurn, cost_usd
+from app.mcp_server.client import connect, error_code, error_text
+from app.repositories import conversations
+from app.services import auth
+
+log = logging.getLogger(__name__)
+
+MAX_ROUNDS = 8
+MAX_TOOL_CALLS = 14
+HISTORY_LIMIT = 40
+WITHHELD = {"place_order"}
+CART_EDITS = {"add_to_cart", "update_cart_item"}
+TAKES_LIMITS = {"search_restaurants", "add_to_cart"}
+
+Event = dict[str, Any]
+
+
+class Model(Protocol):
+    def stream(
+        self, system: str, contents: list[types.Content], tools: list[types.FunctionDeclaration]
+    ) -> AsyncIterator[str | ModelTurn]: ...
+
+
+def new_conversation(user_id: str) -> dict:
+    return {
+        "_id": new_id("cht"),
+        "user_id": user_id,
+        "contents": [],  # What the model sees
+        "messages": [],  # What the user sees
+        "exclude_allergens": [],
+        "max_total": None,
+        "pending": None,  # {"confirmation_id", "total", "asked_twice"}
+    }
+
+
+def _trim(contents: list[dict]) -> list[dict]:
+    """Keep recent history, starting at a user message so no tool result loses its call."""
+    recent = contents[-HISTORY_LIMIT:]
+    for i, c in enumerate(recent):
+        if c["role"] == "user" and any("text" in p for p in c["parts"]):
+            return recent[i:]
+    return recent
+
+
+class Turn:
+    def __init__(self, user: dict, convo: dict, model: Model):
+        self.user, self.convo, self.model = user, convo, model
+        self.said = ""
+        self.trace: list[dict] = []
+        self.cards: list[dict] = []
+        self.tokens_in = self.tokens_out = 0
+        self.cost: float | None = 0.0
+        self.models: set[str] = set()
+
+    async def run(self, message: str) -> AsyncIterator[Event]:
+        started = time.monotonic()
+        yield {"type": "start", "conversation_id": self.convo["_id"]}
+        self.convo["messages"].append({"role": "user", "text": message})
+        try:
+            token = auth.mcp_token(self.user, ttl=timedelta(minutes=10))
+            async with connect(token) as mcp:
+                self.mcp = mcp
+                async for event in self._respond(message):
+                    yield event
+        except Exception as e:  # The MCP client can wrap errors in groups, so unwrap before judging.
+            cause = _root_cause(e)
+            if not isinstance(cause, DomainError):
+                log.exception("Genie turn failed")
+                cause = DomainError("INTERNAL", "Something went wrong on our side. Nothing was ordered.", 500)
+            self._repair_history()
+            yield {"type": "error", "code": cause.code, "message": cause.message}
+        self.convo["messages"].append({"role": "genie", "text": self.said, "trace": self.trace, "cards": self.cards})
+        self.convo["contents"] = _trim(self.convo["contents"])
+        await conversations.save(self.convo)
+        yield {
+            "type": "done",
+            "awaiting_yes": self.convo["pending"] is not None,
+            "usage": {
+                "tokens_in": self.tokens_in,
+                "tokens_out": self.tokens_out,
+                "cost_usd": self.cost,
+                "tool_calls": len(self.trace),
+                "models": sorted(self.models),
+                "latency_ms": round((time.monotonic() - started) * 1000),
+            },
+        }
+
+    async def _respond(self, message: str) -> AsyncIterator[Event]:
+        pending = self.convo["pending"]
+        if pending and rules.is_yes(message):
+            async for event in self._place(message, pending):
+                yield event
+            return
+        self.convo["pending"] = None  # Any other reply means the preview wasn't accepted.
+        if pending and rules.is_no(message):
+            self._remember("user", message)
+            yield self._say("Okay, I haven't ordered anything. Your cart is still here. What should I change?")
+            return
+
+        self._note_limits(message)
+        cart = None
+        first_message = not self.convo["contents"]
+        if first_message:
+            cart, _ = await self._call_quietly("view_cart", {})
+        if rules.refers_to_nothing(message, cart_empty=not (cart or {}).get("items"), first_message=first_message):
+            self._remember("user", message)
+            yield self._say("Your cart is empty, so I'm not sure what to change. What would you like to eat?")
+            return
+        async for event in self._think(message):
+            yield event
+
+    def _note_limits(self, message: str) -> None:
+        stated = rules.stated_allergens(message)
+        self.convo["exclude_allergens"] = sorted({*self.convo["exclude_allergens"], *stated})
+        if (cap := rules.stated_cap(message)) is not None:
+            self.convo["max_total"] = cap
+        elif rules.drops_cap(message):
+            self.convo["max_total"] = None
+
+    # ---- Placing an order: no language model involved ----
+
+    async def _place(self, message: str, pending: dict) -> AsyncIterator[Event]:
+        self._remember("user", message)
+        args = {"confirmation_id": pending["confirmation_id"]}
+        if pending["asked_twice"]:
+            args["confirm_high_value"] = True
+        result: dict = {}
+        async for event in self._call("place_order", args, result):
+            yield event
+        if order := result.get("data"):
+            self.convo["pending"] = None
+            self.convo["max_total"] = None
+            self.convo["exclude_allergens"] = []
+            yield self._card("order", order)
+            yield {"type": "cart_changed"}
+            yield self._say(
+                f"Ordered from {order['restaurant_name']}. It should reach you in about "
+                f"{order['eta_minutes']} minutes. You can cancel until the kitchen starts preparing it."
+            )
+        elif result["code"] == "HIGH_VALUE_CONFIRMATION_REQUIRED":
+            self.convo["pending"] = {**pending, "asked_twice": True}
+            yield self._say(
+                f"This is a large order: ₹{pending['total']:,}, which is over ₹2,000. "
+                "Reply yes once more to place it, or tell me what to change."
+            )
+        else:
+            self.convo["pending"] = None
+            reason = result["error"].split(":", 1)[-1].strip()
+            yield self._say(f"I couldn't place that order. {reason} Want me to prepare it again?")
+
+    # ---- Everything else: the model, on the MCP tools ----
+
+    async def _think(self, message: str) -> AsyncIterator[Event]:
+        self._remember("user", message)
+        listed = (await self.mcp.list_tools()).tools
+        tools = [
+            types.FunctionDeclaration(name=t.name, description=t.description, parameters_json_schema=t.input_schema)
+            for t in listed
+            if t.name not in WITHHELD
+        ]
+        allowed = {t.name for t in tools}
+        cap = self.convo["max_total"]
+        avoiding = sorted({*self.user["profile"]["allergens"], *self.convo["exclude_allergens"]})
+        system = build_system(self.user, cap, avoiding)
+        cart_dirty, preview = False, None
+
+        for _ in range(MAX_ROUNDS):
+            reply = ModelTurn()
+            contents = [types.Content.model_validate(c) for c in self.convo["contents"]]
+            async for piece in self.model.stream(system, contents, tools):
+                if isinstance(piece, str):
+                    self.said += piece
+                    yield {"type": "text", "text": piece}
+                else:
+                    reply = piece
+            self._count(reply)
+            if reply.parts:
+                self._append(types.Content(role="model", parts=reply.parts))
+            if not reply.calls:
+                break
+            if self.said and not self.said.endswith("\n"):
+                self.said += "\n"
+                yield {"type": "text", "text": "\n"}
+            responses = []
+            for call in reply.calls:
+                result: dict = {}
+                if call.name not in allowed:
+                    result = {"error": "NOT_AVAILABLE: Genie can't use that tool.", "code": "NOT_AVAILABLE"}
+                elif len(self.trace) >= MAX_TOOL_CALLS:
+                    result = {"error": "TOO_MANY_CALLS: Answer with what you have.", "code": "TOO_MANY_CALLS"}
+                else:
+                    async for event in self._call(call.name, self._with_limits(call), result):
+                        yield event
+                if "data" in result:
+                    if call.name in CART_EDITS:
+                        cart_dirty, preview = True, None
+                    elif call.name == "preview_order":
+                        cart_dirty, preview = False, result["data"]
+                payload = {"result": result["data"]} if "data" in result else {"error": result["error"]}
+                responses.append(
+                    types.Part(function_response=types.FunctionResponse(id=call.id, name=call.name, response=payload))
+                )
+            self._append(types.Content(role="user", parts=responses))
+        else:
+            yield self._say("That took more steps than I allow myself. Could you make the request more specific?")
+
+        # A changed cart is always previewed, whether or not the model remembered to.
+        if cart_dirty:
+            result = {}
+            async for event in self._call("preview_order", {}, result):
+                yield event
+            if "data" in result:
+                preview = result["data"]
+            elif result["code"] != "CART_EMPTY":
+                yield self._say("\n\n" + result["error"].split(":", 1)[-1].strip() + " What should I change?")
+        if preview:
+            cart = preview["cart"]
+            self.convo["pending"] = {
+                "confirmation_id": preview["confirmation_id"],
+                "total": cart["total"],
+                "asked_twice": False,
+            }
+            yield self._card("preview", {k: v for k, v in preview.items() if k != "confirmation_id"})
+            items = ", ".join(f"{i['quantity']} × {i['name']}" for i in cart["items"])
+            over = "".join(f" {w}" for w in preview["warnings"])
+            yield self._say(
+                f"\n\n{items} from {cart['restaurant_name']}. Total ₹{cart['total']:,} with fee and tax, "
+                f"about {cart['eta_minutes']} minutes, to {preview['delivery_address']}.{over} "
+                "Shall I place the order? Reply yes to confirm."
+            )
+        elif not self.said.strip():
+            yield self._say("I couldn't work that out. Could you tell me a dish or cuisine you'd like?")
+
+    def _with_limits(self, call: types.FunctionCall) -> dict:
+        """Limits the user stated are attached here, so the model can't forget or loosen them."""
+        args = dict(call.args or {})
+        if call.name in TAKES_LIMITS:
+            asked = args.get("exclude_allergens") or []
+            avoid = sorted({*asked, *self.convo["exclude_allergens"]})
+            if avoid:
+                args["exclude_allergens"] = avoid
+            if (cap := self.convo["max_total"]) is not None:
+                args["max_total"] = min(cap, args.get("max_total") or cap)
+            else:
+                # A cap the user never stated would block their order later.
+                args.pop("max_total", None)
+        return args
+
+    # ---- Plumbing ----
+
+    async def _call_quietly(self, name: str, args: dict) -> tuple[dict | None, str]:
+        result = await self.mcp.call_tool(name, args)
+        return (None, error_text(result)) if result.is_error else (result.structured_content, "")
+
+    async def _call(self, name: str, args: dict, out: dict) -> AsyncIterator[Event]:
+        call_id = f"{len(self.trace)}"
+        yield {"type": "tool_call", "id": call_id, "name": name, "args": args}
+        started = time.monotonic()
+        data, error = await self._call_quietly(name, args)
+        entry = {
+            "id": call_id,
+            "name": name,
+            "args": args,
+            "ok": not error,
+            "code": error_code(error) if error else "",
+            "summary": error.split(":", 1)[-1].strip() if error else _summarise(name, data or {}),
+            "ms": round((time.monotonic() - started) * 1000),
+        }
+        self.trace.append(entry)
+        out.update({"error": error, "code": entry["code"]} if error else {"data": data})
+        yield {"type": "tool_result", **entry}
+        if name in CART_EDITS and not error:
+            yield {"type": "cart_changed"}
+
+    def _say(self, text: str) -> Event:
+        text = text if self.said else text.lstrip()
+        self.said += text
+        if text.strip():
+            self._remember("model", text.strip())
+        return {"type": "text", "text": text}
+
+    def _card(self, kind: str, data: dict) -> Event:
+        card = {"kind": kind, "data": data}
+        self.cards.append(card)
+        return {"type": "card", **card}
+
+    def _append(self, content: types.Content) -> None:
+        self.convo["contents"].append(json.loads(content.model_dump_json(exclude_none=True)))
+
+    def _remember(self, role: str, text: str) -> None:
+        self._append(types.Content(role=role, parts=[types.Part(text=text)]))
+
+    def _count(self, reply: ModelTurn) -> None:
+        self.tokens_in += reply.tokens_in
+        self.tokens_out += reply.tokens_out
+        if reply.model:
+            self.models.add(reply.model)
+            price = cost_usd(reply.model, reply.tokens_in, reply.tokens_out)
+            self.cost = None if price is None or self.cost is None else self.cost + price
+
+    def _repair_history(self) -> None:
+        """After a failure, drop a trailing tool call that never got its result."""
+        contents = self.convo["contents"]
+        while contents and any("function_call" in p for p in contents[-1]["parts"]):
+            contents.pop()
+
+
+def _root_cause(e: BaseException) -> BaseException:
+    while isinstance(e, BaseExceptionGroup) and e.exceptions:
+        e = e.exceptions[0]
+    return e
+
+
+def _summarise(name: str, data: dict) -> str:
+    if name == "search_restaurants":
+        if data.get("no_match"):
+            return data["no_match"]["explanation"]
+        return f"{data['total_matching_dishes']} dishes fit"
+    if name == "get_menu":
+        safe = sum(d["safe_for_you"] for d in data["dishes"])
+        return f"{safe} of {len(data['dishes'])} dishes are safe for you"
+    if name in ("add_to_cart", "update_cart_item", "view_cart"):
+        count = sum(i["quantity"] for i in data["items"])
+        return f"{count} in cart, ₹{data['total']:,}" if count else "Cart is empty"
+    if name == "preview_order":
+        return f"Checked again. ₹{data['cart']['total']:,} in full"
+    if name in ("place_order", "track_order", "cancel_order"):
+        return data["status"].replace("_", " ").capitalize()
+    if name == "get_usuals":
+        return f"{len(data['usuals'])} favourites found"
+    return "Done"
