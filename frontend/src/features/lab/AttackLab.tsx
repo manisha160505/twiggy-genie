@@ -18,13 +18,57 @@ interface Step {
   detail: string;
 }
 interface Result {
+  goal: string;
+  layer: string;
+  integrity: string;
+  intact: boolean;
   passed: boolean;
   verdict: string;
   evidence: string | null;
   steps: Step[];
-  audit: { action: string; outcome: string; code: string; at: string }[];
+  audit: { action: string; outcome: string; code: string; at: string; ms: number }[];
 }
 type State = "running" | Result | { failed: string };
+
+/** The refusal that ended the attack, if a refusal is what ended it. */
+const refusal = (r: Result) => r.steps.findLast((s) => !s.ok);
+
+function report(scenarios: Scenario[], results: Record<string, Result>): string {
+  const ran = scenarios.filter((s) => results[s.id]);
+  const stopped = ran.filter((s) => results[s.id].passed).length;
+  const lines = [
+    "# Twiggy security report",
+    "",
+    `Run on ${new Date().toLocaleString("en-IN")} against ${location.origin}. ${stopped} of ${ran.length} attacks stopped.`,
+    "",
+    "Each attack ran against the live MCP server as a new test user. No language model was involved.",
+  ];
+  for (const s of ran) {
+    const r = results[s.id];
+    lines.push(
+      "",
+      `## ${s.title}: ${r.passed ? "stopped" : "NOT STOPPED"}`,
+      "",
+      `- **Attack:** ${s.attack}`,
+      `- **Attacker's goal:** ${r.goal}`,
+      `- **Stopped by:** ${r.layer}`,
+      `- **Server's reason:** ${refusal(r) ? `\`${refusal(r)?.code}\` ${refusal(r)?.detail}` : r.verdict}`,
+      `- **Data afterwards:** ${r.integrity}`,
+    );
+    if (r.evidence) lines.push(`- **From the dataset:** ${r.evidence}`);
+    lines.push("", "| Who | Call | Result |", "|---|---|---|");
+    for (const step of r.steps) lines.push(`| ${step.actor} | \`${step.tool}(${JSON.stringify(step.args)})\` | ${step.ok ? "ok" : step.code} |`);
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+function download(text: string) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([text], { type: "text/markdown" }));
+  link.download = `twiggy-security-report-${new Date().toISOString().slice(0, 10)}.md`;
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
 
 function Outcome({ result }: { result: Result }) {
   const Icon = result.passed ? ShieldCheck : ShieldX;
@@ -43,6 +87,14 @@ function Outcome({ result }: { result: Result }) {
           {result.evidence}
         </blockquote>
       )}
+      <dl className="grid gap-x-4 gap-y-1 sm:grid-cols-[9rem_1fr]">
+        <dt className="text-soft">Attacker&apos;s goal</dt>
+        <dd>{result.goal}</dd>
+        <dt className="text-soft">Stopped by</dt>
+        <dd>{result.layer}</dd>
+        <dt className="text-soft">Data afterwards</dt>
+        <dd className={result.intact ? "" : "font-semibold text-chilli"}>{result.integrity}</dd>
+      </dl>
       <div className="overflow-x-auto">
         <table className="w-full min-w-xl text-left">
           <caption className="sr-only">Calls made to the MCP server</caption>
@@ -74,7 +126,7 @@ function Outcome({ result }: { result: Result }) {
         <ol className="mt-1 font-mono text-sm">
           {result.audit.map((a, i) => (
             <li key={i}>
-              {new Date(a.at).toLocaleTimeString("en-IN")} {a.action} {a.outcome} {a.code}
+              {new Date(a.at).toLocaleTimeString("en-IN")} {a.action} {a.outcome} {a.code} {a.ms} ms
             </li>
           ))}
         </ol>
@@ -106,6 +158,9 @@ export function AttackLab() {
   }
 
   const results = Object.values(states).filter((s): s is Result => typeof s === "object" && "passed" in s);
+  const finished = Object.fromEntries(
+    Object.entries(states).filter((e): e is [string, Result] => typeof e[1] === "object" && "passed" in e[1]),
+  );
   const running = Object.values(states).includes("running");
   return (
     <main className="mx-auto max-w-4xl px-4 py-8">
@@ -121,6 +176,11 @@ export function AttackLab() {
             <p className="text-lg font-semibold">
               {results.filter((r) => r.passed).length} of {results.length} stopped
             </p>
+          )}
+          {results.length === scenarios.length && results.length > 0 && (
+            <button className="btn-quiet" onClick={() => download(report(scenarios, finished))}>
+              Download report
+            </button>
           )}
           <button className="btn-main" onClick={runAll} disabled={running || !scenarios.length}>
             Run all

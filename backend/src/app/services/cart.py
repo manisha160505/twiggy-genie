@@ -1,6 +1,7 @@
 """Cart edits. A cart holds one restaurant's dishes and belongs to one user."""
 
 import asyncio
+import copy
 
 from app.config.constants import HIGH_VALUE_LIMIT, MAX_QUANTITY
 from app.core.exceptions import DomainError, not_found
@@ -11,6 +12,7 @@ from app.services.catalog import _clean_dish_name, distance_to, orderable_restau
 from app.services.guardrails import Verdict, assess, normalize_allergens
 
 _WRITE_ATTEMPTS = 5
+_DIET_CODES = {"DIET_BLOCKED", "ONION_GARLIC_BLOCKED"}
 
 
 def verdict_for(line: dict, dish: dict, user: dict, cart: dict) -> Verdict:
@@ -18,7 +20,42 @@ def verdict_for(line: dict, dish: dict, user: dict, cart: dict) -> Verdict:
     if eater := line.get("eater"):
         return assess(dish, eater["diet"], eater["allergens"])
     p = user["profile"]
-    return assess(dish, p["diet"], sorted({*p["allergens"], *cart["exclude_allergens"]}))
+    verdict = assess(dish, p["diet"], sorted({*p["allergens"], *cart["exclude_allergens"]}))
+    if verdict.ok and cart.get("no_onion_garlic") and not dish["jain_friendly"]:
+        return Verdict(
+            "blocked", "ONION_GARLIC_BLOCKED", f"{dish['name']} isn't listed as made without onion and garlic."
+        )
+    return verdict
+
+
+def _state_limits(
+    cart: dict, exclude_allergens: list[str] | None, max_total: int | None, no_onion_garlic: bool | None
+) -> None:
+    """Record what the user said about this order. None leaves a limit as it was."""
+    # Stated allergens only ever add to the list, so a later call can't quietly drop one.
+    cart["exclude_allergens"] = sorted({*cart["exclude_allergens"], *normalize_allergens(exclude_allergens or [])})
+    if max_total is not None:
+        cart["max_total"] = max_total or None  # Zero means the user dropped the cap
+    if no_onion_garlic is not None:
+        cart["no_onion_garlic"] = no_onion_garlic
+
+
+async def set_limits(
+    user: dict,
+    exclude_allergens: list[str] | None = None,
+    max_total: int | None = None,
+    no_onion_garlic: bool | None = None,
+) -> dict:
+    """Apply limits stated after the dishes were added, so the final check sees them too."""
+    for _ in range(_WRITE_ATTEMPTS):
+        cart = await carts.get(user["_id"])
+        before = copy.deepcopy(cart)
+        _state_limits(cart, exclude_allergens, max_total, no_onion_garlic)
+        if cart == before or not cart["items"]:
+            return before
+        if await carts.save(cart):
+            return await carts.get(user["_id"])
+    raise DomainError("CART_BUSY", "The cart is being changed elsewhere. Try again.")
 
 
 def _refuse(verdict: Verdict) -> DomainError:
@@ -38,6 +75,7 @@ async def add(
     max_total: int | None = None,
     replace_cart: bool = False,
     restaurant_id: str | None = None,
+    no_onion_garlic: bool | None = None,
 ) -> CartOut:
     _check_quantity(quantity, 1)
     dish = await catalog.dish(dish_id.strip().upper())
@@ -49,10 +87,7 @@ async def add(
         cart = await carts.get(user["_id"])
         if replace_cart:
             cart = {**carts.empty(user["_id"]), "version": cart["version"]}
-        # Stated allergens only ever add to the list, so a later call can't quietly drop one.
-        cart["exclude_allergens"] = sorted({*cart["exclude_allergens"], *normalize_allergens(exclude_allergens or [])})
-        if max_total is not None:
-            cart["max_total"] = max_total
+        _state_limits(cart, exclude_allergens, max_total, no_onion_garlic)
         verdict = verdict_for({}, dish, user, cart)
         if not verdict.ok:
             raise _refuse(verdict)
@@ -150,8 +185,8 @@ async def render(user: dict, cart: dict) -> CartOut:
     money = bill(sum(line.line_total for line in lines), km)
     total = money["total"]
     is_group = any(line.for_person for line in lines)
-    diet_issue = next((v.reason for v in problems if v.code == "DIET_BLOCKED"), None)
-    allergen_issue = next((v.reason for v in problems if v.code != "DIET_BLOCKED"), None)
+    diet_issue = next((v.reason for v in problems if v.code in _DIET_CODES), None)
+    allergen_issue = next((v.reason for v in problems if v.code not in _DIET_CODES), None)
     who = "each person's" if is_group else "your"
     cap = cart["max_total"] or p["budget"]
     cap_name = "the limit you set" if cart["max_total"] else "your usual budget"

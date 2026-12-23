@@ -37,6 +37,7 @@ class PickLine(BaseModel):
 
 class MemberOut(BaseModel):
     name: str
+    spent: int
     picks: list[PickLine]
 
 
@@ -45,6 +46,7 @@ class GroupOut(BaseModel):
     status: str
     host_name: str
     restaurant: RestaurantOut
+    per_person_limit: int | None
     members: list[MemberOut]
 
 
@@ -74,7 +76,7 @@ def _find(group: dict, member_id: str) -> dict:
     return member
 
 
-async def create(user: dict, restaurant_id: str) -> tuple[GroupOut, str]:
+async def create(user: dict, restaurant_id: str, per_person_limit: int | None = None) -> tuple[GroupOut, str]:
     await orderable_restaurant(user, restaurant_id)
     host = _member(user["name"], user["profile"]["diet"], user["profile"]["allergens"])
     group = {
@@ -82,6 +84,7 @@ async def create(user: dict, restaurant_id: str) -> tuple[GroupOut, str]:
         "host_id": user["_id"],
         "restaurant_id": restaurant_id,
         "status": "open",
+        "per_person_limit": per_person_limit,
         "members": [host],
         "expires_at": datetime.now(UTC) + timedelta(hours=12),
     }
@@ -101,9 +104,11 @@ async def view(code: str) -> GroupOut:
         status=group["status"],
         host_name=host["name"],
         restaurant=restaurant_out(restaurant, host),
+        per_person_limit=group.get("per_person_limit"),
         members=[
             MemberOut(
                 name=m["name"],
+                spent=sum(dishes[p["dish_id"]]["price"] * p["quantity"] for p in m["picks"]),
                 picks=[
                     PickLine(
                         dish_id=p["dish_id"],
@@ -149,6 +154,11 @@ async def pick(code: str, member_id: str, choice: Pick) -> GroupOut:
     picks = [p for p in member["picks"] if p["dish_id"] != choice.dish_id]
     if choice.quantity:
         picks.append(choice.model_dump())
+        if limit := group.get("per_person_limit"):
+            prices = await catalog.dishes([p["dish_id"] for p in picks])
+            spent = sum(prices[p["dish_id"]]["price"] * p["quantity"] for p in picks)
+            if spent > limit:
+                raise DomainError("OVER_PERSON_LIMIT", f"That makes ₹{spent:,}. The limit per person is ₹{limit:,}.")
     if not await groups.set_picks(code, member_id, picks):
         raise DomainError("GROUP_CLOSED", "The host has already closed this group order.")
     return await view(code)

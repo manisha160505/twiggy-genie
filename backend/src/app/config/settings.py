@@ -3,7 +3,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[3]
@@ -21,8 +21,9 @@ class Settings(BaseSettings):
     gemini_fallback_model: str = "gemini-3.8-flash"
 
     public_api_url: str = "http://localhost:8000"
-    # Where Genie reaches the MCP server. It goes over HTTP like any other client.
-    mcp_url: str = "http://127.0.0.1:8000/mcp"
+    port: int = 8000  # Many hosts choose this for us
+    # Where Genie reaches the MCP server. It goes over HTTP like any other client. Default: this same server.
+    mcp_url: str = ""
     cookie_secure: bool = False
 
     confirmation_ttl_seconds: int = 600
@@ -36,6 +37,11 @@ class Settings(BaseSettings):
         "OUT_FOR_DELIVERY": 60,
     }
     sim_tick_seconds: float = 2.0
+
+    @model_validator(mode="after")
+    def _own_mcp_server(self) -> "Settings":
+        self.mcp_url = self.mcp_url or f"http://127.0.0.1:{self.port}/mcp"
+        return self
 
 
 @lru_cache

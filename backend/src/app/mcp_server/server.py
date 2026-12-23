@@ -5,6 +5,7 @@ All rules live in the services, so Genie, Claude, Cursor and test clients get id
 
 import functools
 import logging
+import time
 from collections.abc import Callable
 from typing import Annotated, Literal
 
@@ -46,12 +47,17 @@ def _guarded(fn: Callable) -> Callable:
     @functools.wraps(fn)
     async def wrapper(*args, **kwargs):
         user_id = _user()["_id"]
+        started = time.monotonic()
+
+        def elapsed() -> int:
+            return round((time.monotonic() - started) * 1000)
+
         try:
             result = await fn(*args, **kwargs)
         except DomainError as e:
-            await audit.record(user_id, "mcp", fn.__name__, "refused", e.code, e.message)
+            await audit.record(user_id, "mcp", fn.__name__, "refused", e.code, e.message, ms=elapsed())
             raise ToolError(f"{e.code}: {e.message}") from None
-        await audit.record(user_id, "mcp", fn.__name__, "ok")
+        await audit.record(user_id, "mcp", fn.__name__, "ok", ms=elapsed())
         return result
 
     return wrapper
@@ -67,13 +73,18 @@ def _user() -> dict:
 
 READ = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 WRITE = ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=False)
-FINAL = ToolAnnotations(read_only_hint=False, destructive_hint=True, open_world_hint=False)
+# Repeating the same call changes nothing more: the quantity is already set, the id already used, the order cancelled.
+SETS = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=False)
+FINAL = ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=True, open_world_hint=False)
 
 DishId = Annotated[str, Field(description="Dish id such as D0001, from search_restaurants or get_menu")]
 Quantity = Annotated[int, Field(ge=1, le=50)]
 Allergens = Annotated[
     list[str] | None,
     Field(description="Extra allergens the user mentioned now, such as ['peanut']. Profile ones always apply."),
+]
+NoOnionGarlic = Annotated[
+    bool | None, Field(description="True if the user wants no onion or no garlic. False if they later allow it")
 ]
 
 
@@ -106,6 +117,7 @@ def build_server() -> MCPServer:
             Field(description="Restaurant cuisine"),
         ] = None,
         veg_only: bool = False,
+        no_onion_garlic: Annotated[bool, Field(description="Only Jain-friendly dishes, made without either")] = False,
         max_price: Annotated[int | None, Field(ge=1, description="Highest menu price per dish")] = None,
         max_total: Annotated[
             int | None,
@@ -130,6 +142,7 @@ def build_server() -> MCPServer:
             query=query,
             cuisine=cuisine,
             veg_only=veg_only,
+            no_onion_garlic=no_onion_garlic,
             max_price=max_price,
             max_total=max_total,
             quantity=quantity,
@@ -164,14 +177,17 @@ def build_server() -> MCPServer:
         replace_cart: Annotated[
             bool, Field(description="Empty the cart first. Needed to switch restaurant; ask the user first")
         ] = False,
+        no_onion_garlic: NoOnionGarlic = None,
     ) -> CartOut:
         """Add a dish. Refused if it breaks the user's diet or allergens, or the restaurant is closed.
 
         Adding a dish that is already there increases it. Use update_cart_item to set an exact quantity.
         """
-        return await cart.add(_user(), dish_id, quantity, exclude_allergens, max_total, replace_cart, restaurant_id)
+        return await cart.add(
+            _user(), dish_id, quantity, exclude_allergens, max_total, replace_cart, restaurant_id, no_onion_garlic
+        )
 
-    @server.tool(title="Change a cart quantity", annotations=WRITE)
+    @server.tool(title="Change a cart quantity", annotations=SETS)
     @_guarded
     async def update_cart_item(
         dish_id: DishId, quantity: Annotated[int, Field(ge=0, le=50, description="0 removes the dish")]
@@ -187,12 +203,19 @@ def build_server() -> MCPServer:
 
     @server.tool(title="Preview the order", annotations=WRITE)
     @_guarded
-    async def preview_order() -> PreviewOut:
+    async def preview_order(
+        exclude_allergens: Allergens = None,
+        max_total: Annotated[
+            int | None,
+            Field(ge=0, description="Only if the user stated or changed a spending cap since adding. 0 removes it"),
+        ] = None,
+        no_onion_garlic: NoOnionGarlic = None,
+    ) -> PreviewOut:
         """Check the cart again and get a confirmation_id for exactly this order. Nothing is ordered yet.
 
         Show the user the items, total and address, then wait for their yes. Any cart change voids the id.
         """
-        return await orders.preview(_user())
+        return await orders.preview(_user(), exclude_allergens, max_total, no_onion_garlic)
 
     @server.tool(title="Place the order", annotations=FINAL)
     @_guarded

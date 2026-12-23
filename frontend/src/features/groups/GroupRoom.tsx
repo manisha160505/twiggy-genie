@@ -16,7 +16,8 @@ interface Group {
   status: "open" | "closed";
   host_name: string;
   restaurant: Restaurant;
-  members: { name: string; picks: { dish_id: string; name: string; price: number; quantity: number }[] }[];
+  per_person_limit: number | null;
+  members: { name: string; spent: number; picks: { dish_id: string; name: string; price: number; quantity: number }[] }[];
 }
 
 function Join({ code, onJoin }: { code: string; onJoin: (id: string) => void }) {
@@ -109,7 +110,10 @@ export function GroupRoom({ code }: { code: string }) {
           <div className="mt-6 flex flex-wrap items-end justify-between gap-3">
             <div>
               <h1 className="font-display text-3xl font-bold">{group.restaurant.name}</h1>
-              <p className="text-lg text-soft">Group order by {group.host_name}</p>
+              <p className="text-lg text-soft">
+                Group order by {group.host_name}
+                {group.per_person_limit && `, up to ${rupees(group.per_person_limit)} each`}
+              </p>
             </div>
             <button className="btn-quiet" onClick={share}>
               {copied ? "Link copied" : "Copy invite link"}
@@ -156,7 +160,10 @@ export function GroupRoom({ code }: { code: string }) {
                 <h2 className="font-display text-lg font-bold">Everyone&apos;s picks</h2>
                 {group.members.map((m) => (
                   <div key={m.name} className="border-t border-dashed border-line py-2">
-                    <p className="font-semibold">{m.name}</p>
+                    <p className="flex justify-between gap-2 font-semibold">
+                      <span>{m.name}</span>
+                      {m.picks.length > 0 && <span className="rupee">{rupees(m.spent)}</span>}
+                    </p>
                     {m.picks.length ? (
                       m.picks.map((p) => (
                         <p key={p.dish_id} className="flex justify-between gap-2 text-soft">

@@ -39,8 +39,13 @@ def fingerprint(user: dict, cart: dict, quote: CartOut) -> str:
     return hashlib.sha256(json.dumps(facts, sort_keys=True).encode()).hexdigest()
 
 
-async def preview(user: dict) -> PreviewOut:
-    cart = await carts.get(user["_id"])
+async def preview(
+    user: dict,
+    exclude_allergens: list[str] | None = None,
+    max_total: int | None = None,
+    no_onion_garlic: bool | None = None,
+) -> PreviewOut:
+    cart = await cart_service.set_limits(user, exclude_allergens, max_total, no_onion_garlic)
     quote = await cart_service.check_ready(user, cart)
     now = datetime.now(UTC)
     expires = now + timedelta(seconds=get_settings().confirmation_ttl_seconds)

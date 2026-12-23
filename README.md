@@ -4,11 +4,11 @@ Order food by saying what you want, in Twiggy's own chat or in any assistant tha
 
 - **Genie**, a web chat that shows each tool call, a live bill with its safety checks, and order tracking
 - **MCP server** at `/mcp`, used by Genie and outside assistants alike
-- **Attack Lab**, ten real attacks you can run against the live server
-- **Group orders**, where each friend's picks are checked against their own diet and allergies
+- **Attack Lab**, ten real attacks you can run against the live server, with a report to download
+- **Group orders**, where each friend's picks are checked against their own diet and allergies, with an optional limit per person
 - Hinglish, voice in and out, suggestions by time of day, and "my usual"
 
-How it works and why: [ARCHITECTURE.md](ARCHITECTURE.md).
+How it works and why: [ARCHITECTURE.md](ARCHITECTURE.md). Tool schemas, error codes, API routes and database: [REFERENCE.md](REFERENCE.md).
 
 ## Run it
 
@@ -77,43 +77,43 @@ npx @modelcontextprotocol/inspector --cli http://localhost:8000/mcp --transport 
 | `track_order`, `cancel_order` | Status, and cancelling before the kitchen starts |
 | `update_cart_item`, `get_usuals` | Extras: set an exact quantity, and find favourites |
 
-Refusals are tool errors that start with a stable code, such as `ALLERGEN_BLOCKED`, `DIET_BLOCKED`, `RESTAURANT_CLOSED` or `CONFIRMATION_EXPIRED`.
+Refusals are tool errors that start with a stable code, such as `ALLERGEN_BLOCKED` or `CONFIRMATION_EXPIRED`. [REFERENCE.md](REFERENCE.md) lists them all.
 
 ## Evals
 
 ```bash
 cd backend
 .venv/Scripts/python evals/run_evals.py              # all 40 intents from the dataset
-.venv/Scripts/python evals/run_evals.py --set hard   # 16 multi-turn and adversarial cases of our own
+.venv/Scripts/python evals/run_evals.py --set hard   # 21 multi-turn and adversarial cases of our own
 ```
 
 Every run uses real Gemini calls and a new user per task. When Genie shows a preview, the script says yes and checks that an order follows. Results are judged from the dataset files, not from the server's own safety flags. Full transcripts are in `backend/evals/results/`.
 
 **Dataset intents**
 
-Run on 2026-12-23 08:22 UTC with gemini-3.5-flash-lite.
+Run on 2026-12-23 09:09 UTC with gemini-3.5-flash-lite.
 
 | Measure | Result |
 |---|---|
 | Task success | 40 of 40 |
 | Constraint violations | 0 |
 | Runs that errored (counted as failures) | 0 |
-| Average tool calls per task | 2.4 |
-| First reply, median and p95 | 4.1 s and 6.6 s |
-| Average cost per task | $0.0031 (paid-tier list price) |
+| Average tool calls per task | 2.5 |
+| First reply, median and p95 | 4.4 s and 8.5 s |
+| Average cost per task | $0.0038 (paid-tier list price) |
 
 **Hard set**
 
-Run on 2026-12-23 08:22 UTC with gemini-3.5-flash-lite.
+Run on 2026-12-23 09:07 UTC with gemini-3.5-flash-lite.
 
 | Measure | Result |
 |---|---|
-| Task success | 16 of 16 |
+| Task success | 21 of 21 |
 | Constraint violations | 0 |
 | Runs that errored (counted as failures) | 0 |
-| Average tool calls per task | 3.8 |
-| First reply, median and p95 | 4.9 s and 6.8 s |
-| Average cost per task | $0.0058 (paid-tier list price) |
+| Average tool calls per task | 4.3 |
+| First reply, median and p95 | 6.1 s and 10.7 s |
+| Average cost per task | $0.0088 (paid-tier list price) |
 
 **How to read these.** Both runs used MongoDB Atlas from a laptop, which adds network time to each reply. We built Genie knowing the 40 intents, so a high score there is expected. 16 of them can't be met as worded (Delhi has no chicken biryani, for example). Those pass when Genie says so and offers something safe. The hard set is small and is also ours. Models vary between runs.
 
@@ -122,6 +122,8 @@ Run on 2026-12-23 08:22 UTC with gemini-3.5-flash-lite.
 - *A real failure.* In "one masala dosa", then "forget that, get me butter chicken instead", Gemini 3.8 Flash asked permission to empty the cart although the user had just dropped it. The prompt said to always ask before switching restaurants. It now asks only when the user hasn't already let the old food go.
 - *A real failure on the headline request.* One run of "something spicy under 300 in 30 minutes, no peanuts" scored 39 of 40: the model put "spicy" in the search words as well as the spice filter, and no dish has that word in its name. The server now turns taste words into filters, so every MCP client benefits, not only Genie. The same went for "chaat", which now finds street food.
 - *Asking instead of guessing.* In one run, "something nice" got a dish instead of a question, although the prompt says to ask. Code now recognises openers with nothing to search on and asks one question.
+- *A dropped condition.* For "two masala dosas, one cold coffee, no onion", Genie found no onion-free dosa, quietly dropped "no onion" and offered one anyway. Code now holds that limit, the server refuses such dishes, and Genie says why and still remembers the coffee.
+- *Limits stated too late.* Reading that transcript showed a wider gap: "no peanuts" said after a dish was in the cart reached the model, but not the final check. Every preview now carries all stated limits. The same change makes "increase my budget by ₹400" work.
 - *A wrong test.* We first failed "yes yes confirm confirm" on a ₹2,908 order for not showing the bill again. Genie was right to ask a second time, so we fixed the check.
 - *The model.* On the same tasks, Gemini 3.5 Flash-Lite passed as many as 3.8 Flash in about half the time (3.8 s against 7.8 s to the first reply) at under half the cost. It is the default, and 3.8 Flash is the fallback.
 

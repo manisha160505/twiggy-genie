@@ -44,6 +44,9 @@ def test_not_a_no(text):
         ("not too spicy", set()),
         ("free delivery on egg biryani", set()),
         ("no tree nuts", {"tree_nut"}),
+        ("I'm allergic to sesame and mustard", {"sesame", "mustard"}),
+        ("I am allergic to mushrooms", {"mushrooms"}),
+        ("I'm not allergic to anything", set()),
     ],
 )
 def test_stated_allergens(text, expected):
@@ -78,6 +81,42 @@ def test_nothing_to_go_on(text):
 )
 def test_something_to_go_on(text):
     assert not rules.gives_nothing_to_go_on(text)
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("What if I increase my budget by ₹100?", 100),
+        ("raise the limit by 1,000", 1000),
+        ("reduce my budget by 50", -50),
+        ("my budget is 600", 0),
+        ("add two dosas under 300", 0),
+    ],
+)
+def test_cap_change(text, expected):
+    assert rules.cap_change(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("two dosas, no onion", True),
+        ("without garlic please", True),
+        ("bina pyaaz ke", True),
+        ("onion-free dal", True),
+        ("onion is fine", False),
+        ("onion rings", None),
+        ("no peanuts", None),
+    ],
+)
+def test_onion_garlic(text, expected):
+    assert rules.onion_garlic(text) is expected
+
+
+def test_repeated_bill_is_cut():
+    text = "I removed the dal.3 × Jeera Rice from Tadka Express. Total ₹753. Shall I place the order?"
+    assert rules.before_bill(text) == "I removed the dal."
+    assert rules.before_bill("Two dosas, both spicy.") == "Two dosas, both spicy."
 
 
 def test_reference_without_anything_to_refer_to():

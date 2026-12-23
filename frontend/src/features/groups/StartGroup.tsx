@@ -10,6 +10,7 @@ export const memberKey = (code: string) => `group:${code}`;
 export function StartGroup() {
   const router = useRouter();
   const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState("");
   const [places, setPlaces] = useState<Restaurant[] | null>(null);
   const [error, setError] = useState("");
 
@@ -28,7 +29,7 @@ export function StartGroup() {
 
   async function start(id: string) {
     try {
-      const made = await api<{ group: { code: string }; member_id: string }>("/groups", { json: { restaurant_id: id } });
+      const made = await api<{ group: { code: string }; member_id: string }>("/groups", { json: { restaurant_id: id, per_person_limit: limit ? Number(limit) : null } });
       localStorage.setItem(memberKey(made.group.code), made.member_id);
       router.push(`/group/${made.group.code}`);
     } catch (e) {
@@ -51,6 +52,11 @@ export function StartGroup() {
         <input className="field" aria-label="Dish or restaurant" placeholder="Dish or restaurant" value={query} onChange={(e) => setQuery(e.target.value)} />
         <button className="btn-quiet">Search</button>
       </form>
+      <label className="mt-4 flex flex-wrap items-center gap-2 font-semibold">
+        Limit per person (₹, optional)
+        <input className="field w-28 font-normal" type="number" min={50} max={10000} value={limit} onChange={(e) => setLimit(e.target.value)} />
+        <span className="font-normal text-soft">Food only, before delivery and GST</span>
+      </label>
       {error && <p role="alert" className="mt-3 text-chilli">{error}</p>}
       {places?.length === 0 && <p className="mt-4 text-soft">No open restaurant matches that. Try another dish.</p>}
       <ul className="mt-4 divide-y divide-line rounded-lg bg-paper">

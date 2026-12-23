@@ -1,9 +1,11 @@
 import asyncio
 import json
+import os
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import httpx
+import jwt
 import pytest
 
 from app.services.attack_lab import SCENARIOS
@@ -119,6 +121,74 @@ async def test_stated_limits_stay_with_the_cart(new_token):
         assert await m.refused("preview_order") == "OVER_STATED_LIMIT"
         peanut = next(d for d in DISHES.values() if d["restaurant_id"] == "R001" and "peanut" in d["allergens"])
         assert await m.refused("add_to_cart", dish_id=peanut["id"]) == "ALLERGEN_BLOCKED"
+
+
+async def test_old_confirmation_fails_after_a_quantity_change(new_token):
+    async with mcp(new_token()) as m:
+        await m.ok("add_to_cart", dish_id="D0001", quantity=5)
+        preview = await m.ok("preview_order")
+        assert 1700 < preview["cart"]["total"] < 2000
+        await m.ok("update_cart_item", dish_id="D0001", quantity=4)
+        assert await m.refused("place_order", confirmation_id=preview["confirmation_id"]) == "CART_CHANGED"
+
+
+async def test_restaurant_closing_after_the_preview_blocks_the_order(new_token, mongo):
+    async with mcp(new_token()) as m:
+        await m.ok("add_to_cart", dish_id="D0001")
+        confirmation = (await m.ok("preview_order"))["confirmation_id"]
+        mongo.restaurants.update_one({"_id": "R001"}, {"$set": {"is_open": False}})
+        try:
+            assert await m.refused("place_order", confirmation_id=confirmation) == "RESTAURANT_CLOSED"
+        finally:
+            mongo.restaurants.update_one({"_id": "R001"}, {"$set": {"is_open": True}})
+        assert (await m.ok("place_order", confirmation_id=confirmation))["status"] == "PLACED"
+
+
+async def test_failure_halfway_through_placing_rolls_everything_back(new_token, mongo):
+    """Make the last write of the transaction fail for real, with a conflicting order already in the way."""
+    async with mcp(new_token()) as m:
+        await m.ok("add_to_cart", dish_id="D0001", quantity=2)
+        confirmation = (await m.ok("preview_order"))["confirmation_id"]
+        mongo.orders.insert_one({"_id": "blocker", "user_id": "nobody", "confirmation_id": confirmation})
+        await m.refused("place_order", confirmation_id=confirmation)
+        assert mongo.confirmations.find_one({"_id": confirmation})["status"] == "active"
+        assert (await m.ok("view_cart"))["items"][0]["quantity"] == 2
+        mongo.orders.delete_one({"_id": "blocker"})
+        assert (await m.ok("place_order", confirmation_id=confirmation))["status"] == "PLACED"
+
+
+async def test_many_users_ordering_at_once_stay_separate(new_token, mongo):
+    async def order(quantity: int, token: str) -> tuple[int, dict]:
+        async with mcp(token) as m:
+            await m.ok("add_to_cart", dish_id="D0001", quantity=quantity)
+            confirmation = (await m.ok("preview_order"))["confirmation_id"]
+            return quantity, await m.ok("place_order", confirmation_id=confirmation)
+
+    done = await asyncio.gather(*(order(n % 5 + 1, new_token()) for n in range(10)))
+    for quantity, placed in done:
+        assert [i["quantity"] for i in placed["items"]] == [quantity]
+    owners = {mongo.orders.find_one({"_id": placed["order_id"]})["user_id"] for _, placed in done}
+    assert len(owners) == 10
+
+
+def test_expired_and_altered_tokens_are_rejected(server, new_token):
+    good = new_token()
+    claims = jwt.decode(good, options={"verify_signature": False})
+    expired = jwt.encode({**claims, "exp": 1}, os.environ["JWT_SECRET"], algorithm="HS256")
+    forged = jwt.encode(claims, "a-guess-at-the-secret-that-is-long-enough", algorithm="HS256")
+    unsigned = jwt.encode(claims, None, algorithm="none")
+    body = {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
+    for token in (expired, forged, unsigned):
+        headers = {"Authorization": f"Bearer {token}", "Accept": "application/json, text/event-stream"}
+        assert httpx.post(f"{server}/mcp", json=body, headers=headers).status_code == 401
+        assert httpx.get(f"{server}/api/cart", headers=headers).status_code == 401
+
+
+async def test_no_onion_search_returns_only_jain_friendly_dishes(new_token):
+    async with mcp(new_token()) as m:
+        found = await m.ok("search_restaurants", no_onion_garlic=True, limit=20)
+    hits = [d for r in found["restaurants"] for d in r["matching_dishes"]]
+    assert hits and all(DISHES[h["dish_id"]]["jain_friendly"] for h in hits)
 
 
 async def test_one_restaurant_per_cart(new_token):

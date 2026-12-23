@@ -113,3 +113,63 @@ async def test_history_with_binary_signatures_survives_storage(user):
     await say(user, convo, Script(ADD, ["Here."]), "a masala dosa")
     parts = [p for c in convo["contents"] for p in types.Content.model_validate(c).parts]
     assert b"\x00sig\xff" in [p.thought_signature for p in parts]
+
+
+async def refused_preview(user, first, then):
+    """Add a dish, state a limit afterwards, and have the model preview without passing that limit on."""
+    convo = new_conversation(user["_id"])
+    await say(user, convo, Script(ADD, ["Here."]), first)
+    events, _ = await say(user, convo, Script([("preview_order", {})], ["Sorry, that won't work."]), then)
+    assert convo["pending"] is None
+    return convo, next(e["code"] for e in events if e["type"] == "tool_result")
+
+
+async def test_allergy_mentioned_after_adding_still_blocks_the_order(user):
+    _, code = await refused_preview(user, "a masala dosa", "I'm also allergic to sesame")
+    assert code == "ALLERGEN_UNVERIFIED"
+
+
+async def test_no_onion_is_enforced_by_code(user):
+    _, code = await refused_preview(user, "a masala dosa", "no onion please")
+    assert code == "ONION_GARLIC_BLOCKED"
+
+
+async def test_raised_budget_reaches_the_cart(user):
+    convo, code = await refused_preview(user, "a masala dosa", "keep it under 200")
+    assert code == "OVER_STATED_LIMIT"
+    model = Script([("preview_order", {})], ["That fits now."])
+    _, text = await say(user, convo, model, "increase my budget by 300")
+    assert convo["max_total"] == 500 and "Reply yes" in text
+
+
+async def test_bill_is_shown_once_even_if_the_model_repeats_it(user):
+    model = Script(
+        ADD, [("preview_order", {})], ["A spicy pick.", "1 × Dosa. Total ₹343. Shall I place the order? Reply yes."]
+    )
+    _, text = await say(user, new_conversation(user["_id"]), model, "a masala dosa")
+    assert text.count("Shall I place the order") == 1 and text.startswith("A spicy pick.")
+
+
+async def test_repeating_a_refused_preview_is_stopped(user):
+    again = [("preview_order", {})]
+    model = Script(ADD, again, again, again, again)
+    events, text = await say(user, new_conversation(user["_id"]), model, "a masala dosa under 200")
+    assert calls(events).count("preview_order") == 2 and text.count("over the ₹200 limit") == 1
+
+
+async def test_running_out_of_steps_still_gives_the_reason(user):
+    search = [("search_restaurants", {"query": "masala dosa"})]
+    events, text = await say(user, new_conversation(user["_id"]), Script(*[search] * 8), "masala dosa, no onion")
+    assert "made with onion or garlic" in text and "instead" in text
+
+
+async def test_a_refusal_always_offers_something_safe(user):
+    model = Script([("search_restaurants", {"query": "masala dosa"})], ["Sorry, those all have onion."])
+    _, text = await say(user, new_conversation(user["_id"]), model, "masala dosa, no onion")
+    assert text.startswith("Sorry") and "I could get you" in text
+
+
+async def test_closed_restaurant_is_called_closed(user):
+    model = Script([("search_restaurants", {"query": "Spice Junction 13"})], ["It's closed."])
+    events, _ = await say(user, new_conversation(user["_id"]), model, "something from Spice Junction 13")
+    assert "Spice Junction 13 is closed right now." in [e.get("summary") for e in events]

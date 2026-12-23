@@ -62,6 +62,16 @@ def test_group_order_checks_each_person(client):
     assert client.post(picks, headers=member, json={"dish_id": safe["dish_id"], "quantity": 1}).status_code == 409
 
 
+def test_group_spending_limit(client):
+    sign_up(client, "limit@example.com", diet="nonveg", city="Bengaluru")
+    made = client.post("/api/groups", json={"restaurant_id": "R001", "per_person_limit": 400}).json()
+    member, picks = {"X-Member-Id": made["member_id"]}, f"/api/groups/{made['group']['code']}/picks"
+    group = client.post(picks, headers=member, json={"dish_id": "D0001", "quantity": 1}).json()
+    assert group["members"][0]["spent"] == 343
+    over = client.post(picks, headers=member, json={"dish_id": "D0001", "quantity": 2})
+    assert over.json()["code"] == "OVER_PERSON_LIMIT"
+
+
 def test_order_events_stream(client):
     sign_up(client, "stream@example.com", city="Bengaluru")
     client.post("/api/cart/items", json={"dish_id": "D0001"})

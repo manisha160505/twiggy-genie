@@ -137,6 +137,7 @@ async def search(
     query: str = "",
     cuisine: str | None = None,
     veg_only: bool = False,
+    no_onion_garlic: bool = False,
     max_price: int | None = None,
     max_total: int | None = None,
     quantity: int = 1,
@@ -178,6 +179,8 @@ async def search(
         checks["cuisine"] = lambda d: set(cuisine_key) <= set(_tokens(restaurants[d["restaurant_id"]]["cuisine"]))
     if veg_only:
         checks["veg_only"] = lambda d: d["veg_type"] == "veg"
+    if no_onion_garlic:
+        checks["no_onion_garlic"] = lambda d: d["jain_friendly"]
     if max_price is not None:
         checks["max_price"] = lambda d: d["price"] <= max_price
     if max_total is not None:
@@ -231,14 +234,20 @@ async def search(
         reason = assess(example, p["diet"], avoid).reason
         explanation = f"Every {label!r} dish in {p['city']} conflicts with this user's profile. Example: {reason}"
     elif wanted and not passing(wanted | {"safe", "open"}):
-        explanation = f"The places with {label!r} are closed right now."
+        named = next((r["name"] for r in restaurants.values() if r["name"].lower() == query.strip().lower()), None)
+        explanation = f"{named or f'Every place with {label!r}'} is closed right now."
     else:
         fixed = {"open", "safe"}
         can_relax = sorted(n for n in everything - fixed if passing(everything - {n}))
         if can_relax:
             explanation = "Nothing meets every filter together. Loosening one of these would help: " + ", ".join(
-                can_relax
+                n.replace("_", " ") for n in can_relax
             )
+            if wanted and "no_onion_garlic" in can_relax:
+                explanation = (
+                    f"Every {label!r} dish here is made with onion or garlic, and kitchens can't leave them out. "
+                    "The alternatives are made without."
+                )
 
     limits = everything - {"query", "cuisine"}
     pool = passing(limits) or passing({"open", "safe"})

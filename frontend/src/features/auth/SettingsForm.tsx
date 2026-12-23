@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { api, messageOf } from "@/lib/api";
 import type { Profile, User } from "@/lib/types";
 import { ProfileFields } from "./ProfileFields";
@@ -64,6 +64,42 @@ function ConnectAssistant() {
   );
 }
 
+interface Entry {
+  at: string;
+  action: string;
+  outcome: string;
+  code: string;
+  detail: string;
+  ms: number;
+}
+
+function Activity() {
+  const [entries, setEntries] = useState<Entry[]>([]);
+  useEffect(() => {
+    api<Entry[]>("/activity").then(setEntries, () => {});
+  }, []);
+  if (!entries.length) return null;
+  return (
+    <section className="rounded-lg bg-paper p-6">
+      <h2 className="font-display text-xl font-bold">What assistants did for you</h2>
+      <p className="text-soft">Every tool call made with your account, by Genie or any app you connected.</p>
+      <ul className="mt-3 max-h-80 divide-y divide-line overflow-y-auto" tabIndex={0} aria-label="Recent tool calls">
+        {entries.map((e, i) => (
+          <li key={i} className="flex flex-wrap items-baseline gap-x-3 py-2">
+            <time className="rupee text-soft">
+              {new Date(e.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
+            </time>
+            <span className="font-mono text-sm">{e.action}</span>
+            <span className={e.outcome === "ok" ? "text-soft" : "text-chilli"}>
+              {e.outcome === "ok" ? `ok, ${e.ms ?? 0} ms` : `Refused. ${e.detail}`}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function ProfileForm({ user }: { user: User }) {
   const { setUser } = useSession();
   const [profile, setProfile] = useState<Profile>(user.profile);
@@ -104,6 +140,7 @@ export function SettingsForm() {
       <h1 className="font-display text-3xl font-bold">Settings</h1>
       {user && <ProfileForm user={user} />}
       <ConnectAssistant />
+      <Activity />
     </main>
   );
 }

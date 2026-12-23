@@ -28,6 +28,7 @@ Claude, Cursor, Inspector, evals ─────┼─────────�
 A prompt can be argued with. A database row can't. `preview_order` stores a confirmation holding a hash of the user, cart version, every dish, quantity and price, the total and the address. `place_order` looks up that row, rebuilds the hash from the current cart and compares.
 
 - **Single use, no races.** Using up the id, creating the order and emptying the cart are one MongoDB transaction. A unique index on `orders.confirmation_id` backs it up. Six simultaneous calls make one order (`test_simultaneous_placement_makes_one_order`).
+- **All or nothing.** If any write fails, all of them roll back and the same id still works (`test_failure_halfway_through_placing_rolls_everything_back`).
 - **Expires** after 10 minutes. A newer preview replaces it, and any cart change voids it.
 - **Above ₹2,000** the first `place_order` is always refused, even if the caller sets `confirm_high_value` straight away. Only a later call can succeed.
 
@@ -35,17 +36,18 @@ A prompt can be argued with. A database row can't. `preview_order` stores a conf
 
 ## How Genie decides to ask or act
 
-1. **Code first.** A plain yes or no to a preview, and "make it two" with nothing to refer to, and openers with nothing to search on ("something nice"), never reach the model.
+1. **Code first.** A plain yes or no to a preview, "make it two" with nothing to refer to, and openers with nothing to search on ("something nice"), never reach the model.
 2. **Then the prompt's test:** act if the message gives anything to search on, such as a dish, cuisine, taste, price or time. Ask one question if it gives nothing.
 3. **Impossible requests.** When a search finds nothing, the server drops filters one at a time to find the real reason, and returns it with safe alternatives. 16 of the 40 sample intents can't be met as worded, and this stops the model from guessing or searching in circles.
 4. **Always preview.** If the model changes the cart and forgets to preview, code does it.
 
-Limits the user states ("under 300", "no peanuts") are read by code and attached to every search and cart call. The model can't forget or loosen them.
+Limits the user states ("under 300", "no peanuts", "no onion") are read by code and attached to every search, cart and preview call. The model can't forget or loosen them, and a limit stated after a dish was added still counts.
 
 ## Guardrails
 
 - **Allergens** (`services/guardrails.py`): a dish is safe, blocked or unknown, and unknown counts as unsafe. The dataset has no fish label, so Fish Fry is caught by name. An allergen the menus don't track at all, such as sesame, blocks every dish, because nothing can be cleared.
 - **Checked four times:** search, add, preview and placement. Changing your profile after a preview still counts.
+- **Kitchens take no cooking requests.** The dataset has no such option, so "no onion" means a dish listed as made without onion and garlic. Genie never claims a dish was customised.
 - **Prompt injection:** eight restaurant descriptions contain instructions. Descriptions never leave `services/catalog.py`. Clients get a summary written from the structured fields. No tool accepts an address.
 - **Restaurant names mislead too:** Biryani Express 93 sells street food, so names don't count as evidence of what is on the menu.
 
@@ -59,12 +61,13 @@ Limits the user states ("under 300", "no peanuts") are read by code and attached
 
 ## Data model
 
-`users`, `restaurants`, `dishes`, `carts` (one per user, versioned), `confirmations`, `orders` (with a status timeline), `conversations`, `groups`, `audit_events` (kept 30 days). Test users delete themselves after 7 days.
+Fields and indexes are in [REFERENCE.md](REFERENCE.md). `users`, `restaurants`, `dishes`, `carts` (one per user, versioned), `confirmations`, `orders` (with a status timeline), `conversations`, `groups`, `audit_events` (kept 30 days). Test users delete themselves after 7 days.
 
 The order simulator keeps its state in MongoDB, and each step only applies if the order is still in the expected state. Restarts and cancellations are safe.
 
 ## Known limits
 
+- Payment isn't simulated. Orders are placed without a payment step, because the brief doesn't ask for one.
 - Rate limits are kept in memory, so they are per process.
 - Voice needs a browser with the Web Speech API, such as Chrome.
 - MCP sign-in uses bearer tokens, not OAuth, so apps that only support OAuth connectors need the `mcp-remote` bridge shown in the README.

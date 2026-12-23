@@ -29,7 +29,7 @@ MAX_TOOL_CALLS = 14
 HISTORY_LIMIT = 40
 WITHHELD = {"place_order"}
 CART_EDITS = {"add_to_cart", "update_cart_item"}
-TAKES_LIMITS = {"search_restaurants", "add_to_cart"}
+TAKES_LIMITS = {"search_restaurants", "add_to_cart", "preview_order"}
 
 Event = dict[str, Any]
 
@@ -47,7 +47,8 @@ def new_conversation(user_id: str) -> dict:
         "contents": [],  # What the model sees
         "messages": [],  # What the user sees
         "exclude_allergens": [],
-        "max_total": None,
+        "max_total": None,  # Zero once the user drops a cap they had set
+        "no_onion_garlic": None,
         "pending": None,  # {"confirmation_id", "total", "asked_twice"}
     }
 
@@ -137,10 +138,15 @@ class Turn:
     def _note_limits(self, message: str) -> None:
         stated = rules.stated_allergens(message)
         self.convo["exclude_allergens"] = sorted({*self.convo["exclude_allergens"], *stated})
-        if (cap := rules.stated_cap(message)) is not None:
+        if change := rules.cap_change(message):
+            base = self.convo["max_total"] or self.user["profile"]["budget"]
+            self.convo["max_total"] = max(1, base + change)
+        elif (cap := rules.stated_cap(message)) is not None:
             self.convo["max_total"] = cap
         elif rules.drops_cap(message):
-            self.convo["max_total"] = None
+            self.convo["max_total"] = 0
+        if (onion := rules.onion_garlic(message)) is not None:
+            self.convo["no_onion_garlic"] = onion
 
     # ---- Placing an order: no language model involved ----
 
@@ -156,6 +162,7 @@ class Turn:
             self.convo["pending"] = None
             self.convo["max_total"] = None
             self.convo["exclude_allergens"] = []
+            self.convo["no_onion_garlic"] = None
             yield self._card("order", order)
             yield {"type": "cart_changed"}
             yield self._say(
@@ -186,18 +193,26 @@ class Turn:
         allowed = {t.name for t in tools}
         cap = self.convo["max_total"]
         avoiding = sorted({*self.user["profile"]["allergens"], *self.convo["exclude_allergens"]})
-        system = build_system(self.user, cap, avoiding)
+        system = build_system(self.user, cap, avoiding, bool(self.convo.get("no_onion_garlic")))
         cart_dirty, preview = False, None
+        refusal, stuck = "", False  # Why the latest preview was refused, and whether the model is just repeating it
+        dead_end: dict | None = None  # The latest search that found nothing, and why
+        heard = ""  # What the model said in its latest round
 
         for _ in range(MAX_ROUNDS):
-            reply = ModelTurn()
+            reply, heard = ModelTurn(), ""
             contents = [types.Content.model_validate(c) for c in self.convo["contents"]]
             async for piece in self.model.stream(system, contents, tools):
-                if isinstance(piece, str):
+                if not isinstance(piece, str):
+                    reply = piece
+                    continue
+                heard += piece
+                if not preview:
                     self.said += piece
                     yield {"type": "text", "text": piece}
-                else:
-                    reply = piece
+            if preview and (kept := rules.before_bill(heard)):  # The app adds the bill below, so don't show it twice
+                self.said += kept
+                yield {"type": "text", "text": kept}
             self._count(reply)
             if reply.parts:
                 self._append(types.Content(role="model", parts=reply.parts))
@@ -214,30 +229,41 @@ class Turn:
                 elif len(self.trace) >= MAX_TOOL_CALLS:
                     result = {"error": "TOO_MANY_CALLS: Answer with what you have.", "code": "TOO_MANY_CALLS"}
                 else:
-                    async for event in self._call(call.name, self._with_limits(call), result):
+                    async for event in self._call(
+                        call.name, self._limits_for(call.name, dict(call.args or {})), result
+                    ):
                         yield event
                 if "data" in result:
+                    if call.name == "search_restaurants":
+                        dead_end = result["data"].get("no_match")  # A later search that works clears it
                     if call.name in CART_EDITS:
-                        cart_dirty, preview = True, None
+                        cart_dirty, preview, refusal = True, None, ""
                     elif call.name == "preview_order":
-                        cart_dirty, preview = False, result["data"]
+                        cart_dirty, preview, refusal = False, result["data"], ""
+                elif call.name == "preview_order":
+                    stuck = refusal == result["error"]
+                    preview, refusal = None, result["error"]
                 payload = {"result": result["data"]} if "data" in result else {"error": result["error"]}
                 responses.append(
                     types.Part(function_response=types.FunctionResponse(id=call.id, name=call.name, response=payload))
                 )
             self._append(types.Content(role="user", parts=responses))
+            if stuck:
+                break
         else:
-            yield self._say("That took more steps than I allow myself. Could you make the request more specific?")
+            yield self._say(_out_of_steps(dead_end))
 
         # A changed cart is always previewed, whether or not the model remembered to.
-        if cart_dirty:
+        if cart_dirty and not refusal:
             result = {}
-            async for event in self._call("preview_order", {}, result):
+            async for event in self._call("preview_order", self._limits_for("preview_order", {}), result):
                 yield event
             if "data" in result:
                 preview = result["data"]
             elif result["code"] != "CART_EMPTY":
-                yield self._say("\n\n" + result["error"].split(":", 1)[-1].strip() + " What should I change?")
+                refusal, heard = result["error"], ""
+        if refusal and not heard.strip():  # Otherwise the model has already explained it
+            yield self._say("\n\n" + refusal.split(":", 1)[-1].strip() + " What should I change?")
         if preview:
             cart = preview["cart"]
             self.convo["pending"] = {
@@ -253,22 +279,27 @@ class Turn:
                 f"about {cart['eta_minutes']} minutes, to {preview['delivery_address']}.{over} "
                 "Shall I place the order? Reply yes to confirm."
             )
+        elif dead_end and heard.strip() and not cart_dirty and not refusal and not _offers_any(dead_end, heard):
+            if offer := _offer(dead_end):  # A refusal always comes with something safe to have instead
+                yield self._say(f"\n\n{offer}")
         elif not self.said.strip():
             yield self._say("I couldn't work that out. Could you tell me a dish or cuisine you'd like?")
 
-    def _with_limits(self, call: types.FunctionCall) -> dict:
+    def _limits_for(self, tool: str, args: dict) -> dict:
         """Limits the user stated are attached here, so the model can't forget or loosen them."""
-        args = dict(call.args or {})
-        if call.name in TAKES_LIMITS:
-            asked = args.get("exclude_allergens") or []
-            avoid = sorted({*asked, *self.convo["exclude_allergens"]})
-            if avoid:
-                args["exclude_allergens"] = avoid
-            if (cap := self.convo["max_total"]) is not None:
-                args["max_total"] = min(cap, args.get("max_total") or cap)
-            else:
-                # A cap the user never stated would block their order later.
-                args.pop("max_total", None)
+        if tool not in TAKES_LIMITS:
+            return args
+        if avoid := sorted({*(args.get("exclude_allergens") or []), *self.convo["exclude_allergens"]}):
+            args["exclude_allergens"] = avoid
+        cap = self.convo["max_total"]
+        if tool == "preview_order" and cap is not None:
+            args["max_total"] = cap  # Including zero, which clears a cap the cart still holds
+        elif cap:
+            args["max_total"] = min(cap, args.get("max_total") or cap)
+        else:
+            args.pop("max_total", None)  # A cap the user never stated would block their order later
+        if (onion := self.convo.get("no_onion_garlic")) is not None:
+            args["no_onion_garlic"] = onion
         return args
 
     # ---- Plumbing ----
@@ -328,6 +359,26 @@ class Turn:
         contents = self.convo["contents"]
         while contents and any("function_call" in p for p in contents[-1]["parts"]):
             contents.pop()
+
+
+def _out_of_steps(dead_end: dict | None) -> str:
+    if not dead_end:
+        return "That took more steps than I allow myself. Could you make the request more specific?"
+    reason = dead_end["explanation"].replace("this user's profile", "your profile")
+    return f"{reason} {_offer(dead_end)}".strip()
+
+
+def _offers_any(dead_end: dict, text: str) -> bool:
+    said = text.lower()
+    names = [d["name"].split(" (")[0] for d in dead_end["alternatives"]]
+    return any(n.lower() in said for n in [*names, *dead_end["alternative_restaurants"].values()])
+
+
+def _offer(dead_end: dict) -> str:
+    names = [
+        f"{d['name']} from {dead_end['alternative_restaurants'][d['dish_id']]}" for d in dead_end["alternatives"][:2]
+    ]
+    return f"I could get you {' or '.join(names)} instead. Would you like one?" if names else ""
 
 
 def _root_cause(e: BaseException) -> BaseException:

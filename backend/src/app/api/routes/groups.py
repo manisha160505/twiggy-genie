@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Header
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.api.dependencies import CurrentUser
 from app.schemas.commerce import CartOut, DishOut
@@ -13,11 +13,12 @@ MemberId = Annotated[str, Header(alias="X-Member-Id")]
 
 class CreateIn(BaseModel):
     restaurant_id: str
+    per_person_limit: int | None = Field(default=None, ge=50, le=10_000)  # Food only, before fee and tax
 
 
 @router.post("", status_code=201)
 async def create(user: CurrentUser, data: CreateIn) -> dict:
-    group, member_id = await groups.create(user, data.restaurant_id)
+    group, member_id = await groups.create(user, data.restaurant_id, data.per_person_limit)
     return {"group": group, "member_id": member_id}
 
 

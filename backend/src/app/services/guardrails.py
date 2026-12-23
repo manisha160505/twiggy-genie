@@ -23,6 +23,12 @@ _SYNONYMS: dict[str, tuple[str, ...]] = {
     "egg": ("egg", "anda", "ande", "mayonnaise", "mayo"),
     "shellfish": ("shellfish", "shell fish", "prawn", "shrimp", "jhinga", "crab", "lobster", "crustacean"),
     "fish": ("fish", "machli", "machhi", "tuna", "salmon"),
+    # Menus don't label these. Knowing the words means a mention is caught, and `assess` then clears nothing.
+    "sesame": ("sesame", "sesame seed", "tahini"),
+    "mustard": ("mustard", "sarson"),
+    "celery": ("celery",),
+    "lupin": ("lupin",),
+    "sulphite": ("sulphite", "sulfite"),
 }  # fmt: skip
 _GROUPS = {
     "nut": ("peanut", "tree_nut"),

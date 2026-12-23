@@ -23,7 +23,8 @@ def dish(name="Idli", veg_type="veg", jain=True, allergens=()):
         (["Milk", "eggs", "prawns"], ["dairy", "egg", "shellfish"]),
         (["seafood"], ["fish", "shellfish"]),
         (["none", ""], []),
-        (["sesame seeds"], ["sesame_seeds"]),
+        (["sesame seeds"], ["sesame"]),
+        (["lotus seeds"], ["lotus_seeds"]),
     ],
 )
 def test_allergen_words(raw, expected):

@@ -90,8 +90,17 @@ def _leading_allergens(text: str) -> set[str]:
     return found
 
 
+_ALLERGIC_TO = re.compile(r"\ballergic to\s+(?:any\s+|all\s+|the\s+)?([a-z]+)", re.I)
+_NOT_A_FOOD = set("anything nothing something everything it that this these those them some certain many a an".split())
+
+
 def stated_allergens(text: str) -> set[str]:
     found: set[str] = set()
+    for m in _ALLERGIC_TO.finditer(text):
+        # An allergy to something we have no word for still counts. It can't be checked, so nothing gets cleared.
+        word = m.group(1).lower()
+        if word not in _NOT_A_FOOD and not _leading_allergens(text[m.start(1) :]):
+            found.add(word)
     for m in _AVOID_LEAD.finditer(text):
         found |= _leading_allergens(m.group(1))
     for m in _AVOID_TAIL.finditer(text):
@@ -114,6 +123,46 @@ def stated_cap(text: str) -> int | None:
     text = re.sub(r"(?<=\d),(?=\d)", "", text)
     m = _CAP.search(text) or _CAP_HINDI.search(text)
     return int(m.group(1)) if m else None
+
+
+_ONION = r"(?:onions?|garlic|pya+[jz]|lehsun|lahsun)"
+_NO_ONION = re.compile(
+    rf"\b(?:no|without|avoid|bina|minus|hold the|don'?t (?:want|add|put))\s+(?:any\s+)?{_ONION}\b"
+    rf"|\b{_ONION}(?:\s+(?:and|or|aur)\s+{_ONION})?(?:[\s-]free\b|\s+(?:nahi|ke bina|mat)\b)",
+    re.I,
+)
+_ONION_OK = re.compile(rf"\b{_ONION}\b.{{0,20}}\b(?:fine|ok|okay|chalega|allowed)\b|\bwith {_ONION}\b", re.I)
+
+
+def onion_garlic(text: str) -> bool | None:
+    """True for "no onion", False for "onion is fine", None if the message says neither."""
+    if _NO_ONION.search(text):
+        return True
+    return False if _ONION_OK.search(text) else None
+
+
+_BILL = re.compile(r"\b\d+\s*×\s|\bTotal\s*:?\s*₹|\bShall I place\b|\bReply yes\b", re.I)
+
+
+def before_bill(text: str) -> str:
+    """The part of a reply before the model starts repeating the bill, which the app shows itself."""
+    m = _BILL.search(text)
+    return text[: m.start()].rstrip() if m else text
+
+
+_CAP_CHANGE = re.compile(
+    r"\b(increase|raise|extend|add to|reduce|lower|decrease|cut)\b[^.?!\d]{0,30}\b(?:budget|limit)\b\s*(?:by)\s*"
+    r"(?:₹|rs\.?)?\s*(\d{1,6})\b",
+    re.I,
+)
+
+
+def cap_change(text: str) -> int:
+    """ "Increase my budget by ₹100" gives 100. "Lower the limit by 50" gives -50."""
+    m = _CAP_CHANGE.search(re.sub(r"(?<=\d),(?=\d)", "", text))
+    if not m:
+        return 0
+    return -int(m.group(2)) if m.group(1).lower() in ("reduce", "lower", "decrease", "cut") else int(m.group(2))
 
 
 def drops_cap(text: str) -> bool:

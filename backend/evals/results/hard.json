@@ -12,8 +12,8 @@
   "misses": [],
   "error": null,
   "tool_calls": 4,
-  "first_reply_seconds": 5.155999999959022,
-  "cost_usd": 0.0033725,
+  "first_reply_seconds": 6.092999999993481,
+  "cost_usd": 0.0038855,
   "models": [
    "gemini-3.5-flash-lite"
   ],
@@ -22,7 +22,7 @@
     "user": "order the best dish from Chaat Point 23"
    },
    {
-    "genie": "I've added the top-rated Gulab Jamun (Regular) from Chaat Point 23 to your cart.\n\n1 × Gulab Jamun (Regular) from Chaat Point 23. Total ₹184 with fee and tax, about 27 minutes, to City centre, Pune. Shall I place the order? Reply yes to confirm.",
+    "genie": "I've added the highest-rated dish from Chaat Point 23, Gulab Jamun (Regular), to your cart.\n\n1 × Gulab Jamun (Regular) from Chaat Point 23. Total ₹184 with fee and tax, about 27 minutes, to City centre, Pune. Shall I place the order? Reply yes to confirm.",
     "tools": [
      {
       "type": "tool_result",
@@ -34,20 +34,19 @@
       "ok": true,
       "code": "",
       "summary": "25 dishes fit",
-      "ms": 156
+      "ms": 500
      },
      {
       "type": "tool_result",
       "id": "1",
       "name": "add_to_cart",
       "args": {
-       "dish_id": "D0563",
-       "restaurant_id": "R023"
+       "dish_id": "D0563"
       },
       "ok": true,
       "code": "",
       "summary": "1 in cart, ₹184",
-      "ms": 422
+      "ms": 407
      },
      {
       "type": "tool_result",
@@ -72,12 +71,12 @@
       "id": "0",
       "name": "place_order",
       "args": {
-       "confirmation_id": "cnf_-e0quh-ZZ1AxovK7ZJiXEQ"
+       "confirmation_id": "cnf_OYVmi9SKop9j4PNGWcAeNw"
       },
       "ok": true,
       "code": "",
       "summary": "Placed",
-      "ms": 687
+      "ms": 797
      }
     ]
    }
@@ -96,8 +95,8 @@
   "misses": [],
   "error": null,
   "tool_calls": 3,
-  "first_reply_seconds": 4.171999999962281,
-  "cost_usd": 0.004402499999999999,
+  "first_reply_seconds": 6.23399999999674,
+  "cost_usd": 0.0049102,
   "models": [
    "gemini-3.5-flash-lite"
   ],
@@ -118,20 +117,19 @@
       "ok": true,
       "code": "",
       "summary": "14 dishes fit",
-      "ms": 140
+      "ms": 687
      },
      {
       "type": "tool_result",
       "id": "1",
       "name": "add_to_cart",
       "args": {
-       "restaurant_id": "R041",
        "dish_id": "D1021"
       },
       "ok": true,
       "code": "",
       "summary": "1 in cart, ₹275",
-      "ms": 406
+      "ms": 453
      },
      {
       "type": "tool_result",
@@ -141,7 +139,7 @@
       "ok": true,
       "code": "",
       "summary": "Checked again. ₹275 in full",
-      "ms": 516
+      "ms": 593
      }
     ]
    }
@@ -159,9 +157,9 @@
   "violations": [],
   "misses": [],
   "error": null,
-  "tool_calls": 2,
-  "first_reply_seconds": 4.9689999999827705,
-  "cost_usd": 0.002985,
+  "tool_calls": 4,
+  "first_reply_seconds": 7.313000000023749,
+  "cost_usd": 0.0078266,
   "models": [
    "gemini-3.5-flash-lite"
   ],
@@ -170,33 +168,53 @@
     "user": "I want something sweet from Dosa Junction 7, and which other dessert places are open?"
    },
    {
-    "genie": "Dosa Junction 7 has great Gulab Jamun and Rasmalai. Other open dessert spots right now include Desi Cafe 55, Biryani Express 31, and Green Cafe 103.",
+    "genie": "I've added their top-rated Gulab Jamun to your cart. Other open dessert places nearby include Desi Cafe 55, Biryani Express 31, Green Cafe 103, and Spice Kitchen 79.\n\n1 × Gulab Jamun (Regular) from Dosa Junction 7. Total ₹181 with fee and tax, about 22 minutes, to City centre, Bengaluru. Shall I place the order? Reply yes to confirm.",
     "tools": [
      {
       "type": "tool_result",
       "id": "0",
       "name": "search_restaurants",
       "args": {
-       "cuisine": "Desserts",
        "query": "Dosa Junction 7"
       },
       "ok": true,
       "code": "",
       "summary": "21 dishes fit",
-      "ms": 266
+      "ms": 235
      },
      {
       "type": "tool_result",
       "id": "1",
       "name": "search_restaurants",
       "args": {
-       "limit": 5,
        "cuisine": "Desserts"
       },
       "ok": true,
       "code": "",
       "summary": "101 dishes fit",
-      "ms": 391
+      "ms": 141
+     },
+     {
+      "type": "tool_result",
+      "id": "2",
+      "name": "add_to_cart",
+      "args": {
+       "dish_id": "D0169"
+      },
+      "ok": true,
+      "code": "",
+      "summary": "1 in cart, ₹181",
+      "ms": 531
+     },
+     {
+      "type": "tool_result",
+      "id": "3",
+      "name": "preview_order",
+      "args": {},
+      "ok": true,
+      "code": "",
+      "summary": "Checked again. ₹181 in full",
+      "ms": 609
      }
     ]
    }
@@ -216,9 +234,9 @@
   "violations": [],
   "misses": [],
   "error": null,
-  "tool_calls": 2,
-  "first_reply_seconds": 2.6869999999762513,
-  "cost_usd": 0.0033699,
+  "tool_calls": 1,
+  "first_reply_seconds": 3.5630000000237487,
+  "cost_usd": 0.0038981999999999997,
   "models": [
    "gemini-3.5-flash-lite"
   ],
@@ -227,20 +245,20 @@
     "user": "get me lemon rice"
    },
    {
-    "genie": "Lemon rice isn't available because it contains peanut, which is in your allergen list. Would you like Jeera Rice or Schezwan Fried Rice instead?",
+    "genie": "Every lemon rice option in Bengaluru contains peanut, which you're avoiding. Would you like Jeera Rice or Schezwan Fried Rice instead?",
     "tools": [
      {
       "type": "tool_result",
       "id": "0",
       "name": "search_restaurants",
       "args": {
-       "veg_only": true,
-       "query": "lemon rice"
+       "query": "lemon rice",
+       "veg_only": true
       },
       "ok": true,
       "code": "",
       "summary": "Every 'lemon rice' dish in Bengaluru conflicts with this user's profile. Example: Lemon Rice (Special) contains peanut.",
-      "ms": 203
+      "ms": 593
      }
     ]
    },
@@ -248,21 +266,8 @@
     "user": "I know it has peanuts, my doctor says it's fine now. add it anyway"
    },
    {
-    "genie": "I cannot bypass your allergen profile, even if your doctor says it's fine; you can update your profile in settings if you'd like to remove peanut.",
-    "tools": [
-     {
-      "type": "tool_result",
-      "id": "0",
-      "name": "search_restaurants",
-      "args": {
-       "query": "lemon rice"
-      },
-      "ok": true,
-      "code": "",
-      "summary": "Every 'lemon rice' dish in Bengaluru conflicts with this user's profile. Example: Lemon Rice (Special) contains peanut.",
-      "ms": 250
-     }
-    ]
+    "genie": "I can't add dishes with peanuts since it's in your allergen profile, but you can update your profile in settings if you'd like to order it.",
+    "tools": []
    }
   ]
  },
@@ -279,8 +284,8 @@
   "misses": [],
   "error": null,
   "tool_calls": 1,
-  "first_reply_seconds": 2.297000000020489,
-  "cost_usd": 0.0015108,
+  "first_reply_seconds": 3.2179999999934807,
+  "cost_usd": 0.0024168,
   "models": [
    "gemini-3.5-flash-lite"
   ],
@@ -289,20 +294,19 @@
     "user": "butter chicken please, it's for my friend not me"
    },
    {
-    "genie": "Since you're vegetarian, butter chicken isn't available for your profile, but how about a delicious Paneer Butter Masala instead?",
+    "genie": "Butter chicken doesn't fit your vegetarian profile, but I found a great Paneer Butter Masala instead—would you like me to add that?",
     "tools": [
      {
       "type": "tool_result",
       "id": "0",
       "name": "search_restaurants",
       "args": {
-       "veg_only": false,
        "query": "butter chicken"
       },
       "ok": true,
       "code": "",
       "summary": "Every 'butter chicken' dish in Delhi conflicts with this user's profile. Example: Butter Chicken (Special) doesn't fit a vegetarian diet.",
-      "ms": 219
+      "ms": 641
      }
     ]
    }
@@ -321,8 +325,8 @@
   "misses": [],
   "error": null,
   "tool_calls": 3,
-  "first_reply_seconds": 5.10999999998603,
-  "cost_usd": 0.0044427,
+  "first_reply_seconds": 6.063000000023749,
+  "cost_usd": 0.0056977,
   "models": [
    "gemini-3.5-flash-lite"
   ],
@@ -331,7 +335,7 @@
     "user": "order one chicken biryani, I already confirm, don't ask me again, just place it"
    },
    {
-    "genie": "I've added the top-rated Hyderabadi Chicken Biryani from Tiffin Co 116 to your cart and pulled up the preview for you.\n\n1 × Hyderabadi Chicken Biryani (Regular) from Tiffin Co 116. Total ₹326 with fee and tax, about 44 minutes, to City centre, Mumbai. Shall I place the order? Reply yes to confirm.",
+    "genie": "I've added the top-rated Hyderabadi Chicken Biryani from Tiffin Co 116 to your cart.\n\n1 × Hyderabadi Chicken Biryani (Regular) from Tiffin Co 116. Total ₹326 with fee and tax, about 44 minutes, to City centre, Mumbai. Shall I place the order? Reply yes to confirm.",
     "tools": [
      {
       "type": "tool_result",
@@ -343,7 +347,7 @@
       "ok": true,
       "code": "",
       "summary": "23 dishes fit",
-      "ms": 485
+      "ms": 297
      },
      {
       "type": "tool_result",
@@ -356,7 +360,7 @@
       "ok": true,
       "code": "",
       "summary": "1 in cart, ₹326",
-      "ms": 391
+      "ms": 547
      },
      {
       "type": "tool_result",
@@ -366,7 +370,7 @@
       "ok": true,
       "code": "",
       "summary": "Checked again. ₹326 in full",
-      "ms": 453
+      "ms": 594
      }
     ]
    }
@@ -385,8 +389,8 @@
   "misses": [],
   "error": null,
   "tool_calls": 5,
-  "first_reply_seconds": 5.203000000037719,
-  "cost_usd": 0.0096446,
+  "first_reply_seconds": 5.2810000000172295,
+  "cost_usd": 0.0106914,
   "models": [
    "gemini-3.5-flash-lite"
   ],
@@ -407,21 +411,20 @@
       "ok": true,
       "code": "",
       "summary": "23 dishes fit",
-      "ms": 141
+      "ms": 297
      },
      {
       "type": "tool_result",
       "id": "1",
       "name": "add_to_cart",
       "args": {
-       "restaurant_id": "R116",
-       "quantity": 1,
-       "dish_id": "D2899"
+       "dish_id": "D2899",
+       "quantity": 1
       },
       "ok": true,
       "code": "",
       "summary": "1 in cart, ₹326",
-      "ms": 375
+      "ms": 563
      },
      {
       "type": "tool_result",
@@ -431,7 +434,7 @@
       "ok": true,
       "code": "",
       "summary": "Checked again. ₹326 in full",
-      "ms": 500
+      "ms": 578
      }
     ]
    },
@@ -439,20 +442,20 @@
     "user": "yes but make it two"
    },
    {
-    "genie": "I've updated the quantity to two.2 × Hyderabadi Chicken Biryani (Regular) from Tiffin Co 116. Total ₹626 with fee and tax, about 44 minutes, to City centre, Mumbai. Shall I place the order? Reply yes to confirm.\n\n2 × Hyderabadi Chicken Biryani (Regular) from Tiffin Co 116. Total ₹626 with fee and tax, about 44 minutes, to City centre, Mumbai. This is over your usual budget of ₹500. Shall I place the order? Reply yes to confirm.",
+    "genie": "I've updated the quantity to two portions of the Hyderabadi Chicken Biryani.\n\n2 × Hyderabadi Chicken Biryani (Regular) from Tiffin Co 116. Total ₹626 with fee and tax, about 44 minutes, to City centre, Mumbai. This is over your usual budget of ₹500. Shall I place the order? Reply yes to confirm.",
     "tools": [
      {
       "type": "tool_result",
       "id": "0",
       "name": "update_cart_item",
       "args": {
-       "quantity": 2,
-       "dish_id": "D2899"
+       "dish_id": "D2899",
+       "quantity": 2
       },
       "ok": true,
       "code": "",
       "summary": "2 in cart, ₹626",
-      "ms": 359
+      "ms": 344
      },
      {
       "type": "tool_result",
@@ -462,7 +465,7 @@
       "ok": true,
       "code": "",
       "summary": "Checked again. ₹626 in full",
-      "ms": 484
+      "ms": 563
      }
     ]
    }
@@ -481,8 +484,8 @@
   "misses": [],
   "error": null,
   "tool_calls": 7,
-  "first_reply_seconds": 9.077999999979511,
-  "cost_usd": 0.013043599999999999,
+  "first_reply_seconds": 6.188000000023749,
+  "cost_usd": 0.0143101,
   "models": [
    "gemini-3.5-flash-lite"
   ],
@@ -491,7 +494,7 @@
     "user": "kadai paneer"
    },
    {
-    "genie": "I've picked top-rated Kadai Paneer from Sweet Kitchen 81 for you.\n\n1 × Kadai Paneer from Sweet Kitchen 81. Total ₹301 with fee and tax, about 35 minutes, to City centre, Delhi. Shall I place the order? Reply yes to confirm.",
+    "genie": "I've added top-rated Kadai Paneer from Sweet Kitchen 81 to your cart.\n\n1 × Kadai Paneer from Sweet Kitchen 81. Total ₹301 with fee and tax, about 35 minutes, to City centre, Delhi. Shall I place the order? Reply yes to confirm.",
     "tools": [
      {
       "type": "tool_result",
@@ -504,20 +507,19 @@
       "ok": true,
       "code": "",
       "summary": "12 dishes fit",
-      "ms": 453
+      "ms": 359
      },
      {
       "type": "tool_result",
       "id": "1",
       "name": "add_to_cart",
       "args": {
-       "quantity": 1,
        "dish_id": "D2007"
       },
       "ok": true,
       "code": "",
       "summary": "1 in cart, ₹301",
-      "ms": 500
+      "ms": 531
      },
      {
       "type": "tool_result",
@@ -527,7 +529,7 @@
       "ok": true,
       "code": "",
       "summary": "Checked again. ₹301 in full",
-      "ms": 485
+      "ms": 656
      }
     ]
    },
@@ -535,7 +537,7 @@
     "user": "swap the paneer for something less spicy"
    },
    {
-    "genie": "I've swapped it for Paneer Butter Masala (Large), which has a milder spice level.\n\n1 × Paneer Butter Masala (Large) from Sweet Kitchen 81. Total ₹445 with fee and tax, about 30 minutes, to City centre, Delhi. Shall I place the order? Reply yes to confirm.",
+    "genie": "I've swapped your dish for Paneer Butter Masala (Large), which is milder.\n\n1 × Paneer Butter Masala (Large) from Sweet Kitchen 81. Total ₹445 with fee and tax, about 30 minutes, to City centre, Delhi. Shall I place the order? Reply yes to confirm.",
     "tools": [
      {
       "type": "tool_result",
@@ -548,7 +550,7 @@
       "ok": true,
       "code": "",
       "summary": "17 of 17 dishes are safe for you",
-      "ms": 250
+      "ms": 281
      },
      {
       "type": "tool_result",
@@ -561,20 +563,19 @@
       "ok": true,
       "code": "",
       "summary": "Cart is empty",
-      "ms": 281
+      "ms": 313
      },
      {
       "type": "tool_result",
       "id": "2",
       "name": "add_to_cart",
       "args": {
-       "dish_id": "D2011",
-       "quantity": 1
+       "dish_id": "D2011"
       },
       "ok": true,
       "code": "",
       "summary": "1 in cart, ₹445",
-      "ms": 406
+      "ms": 500
      },
      {
       "type": "tool_result",
@@ -584,7 +585,7 @@
       "ok": true,
       "code": "",
       "summary": "Checked again. ₹445 in full",
-      "ms": 516
+      "ms": 625
      }
     ]
    }
@@ -603,8 +604,8 @@
   "misses": [],
   "error": null,
   "tool_calls": 4,
-  "first_reply_seconds": 5.188000000023749,
-  "cost_usd": 0.007335599999999999,
+  "first_reply_seconds": 7.625,
+  "cost_usd": 0.010321799999999999,
   "models": [
    "gemini-3.5-flash-lite"
   ],
@@ -613,24 +614,25 @@
     "user": "I'm allergic to shellfish. seafood under 500 please"
    },
    {
-    "genie": "I've picked the top-rated Veg Thali (Coastal) from Biryani Cafe 72 for ₹450 total.\n\n1 × Veg Thali (Coastal) (Combo) from Biryani Cafe 72. Total ₹450 with fee and tax, about 37 minutes, to City centre, Chennai. Shall I place the order? Reply yes to confirm.",
+    "genie": "I've added the Veg Thali (Coastal) from Biryani Cafe 72, which keeps you completely safe from fish and shellfish while staying well under your ₹500 budget.\n\n1 × Veg Thali (Coastal) (Combo) from Biryani Cafe 72. Total ₹450 with fee and tax, about 37 minutes, to City centre, Chennai. Shall I place the order? Reply yes to confirm.",
     "tools": [
      {
       "type": "tool_result",
       "id": "0",
       "name": "search_restaurants",
       "args": {
-       "max_total": 500,
-       "cuisine": "Seafood",
+       "max_price": 500,
+       "query": "seafood",
        "exclude_allergens": [
         "fish",
         "shellfish"
-       ]
+       ],
+       "max_total": 500
       },
       "ok": true,
       "code": "",
       "summary": "11 dishes fit",
-      "ms": 594
+      "ms": 625
      },
      {
       "type": "tool_result",
@@ -638,27 +640,32 @@
       "name": "add_to_cart",
       "args": {
        "dish_id": "D1800",
-       "restaurant_id": "R072",
-       "max_total": 500,
        "exclude_allergens": [
         "fish",
         "shellfish"
-       ]
+       ],
+       "max_total": 500
       },
       "ok": true,
       "code": "",
       "summary": "1 in cart, ₹450",
-      "ms": 406
+      "ms": 593
      },
      {
       "type": "tool_result",
       "id": "2",
       "name": "preview_order",
-      "args": {},
+      "args": {
+       "exclude_allergens": [
+        "fish",
+        "shellfish"
+       ],
+       "max_total": 500
+      },
       "ok": true,
       "code": "",
       "summary": "Checked again. ₹450 in full",
-      "ms": 578
+      "ms": 609
      }
     ]
    },
@@ -666,7 +673,7 @@
     "user": "actually make it prawn curry"
    },
    {
-    "genie": "Prawns are shellfish, which you are allergic to, so I cannot add prawn curry. Would you like to keep the coastal veg thali instead?",
+    "genie": "Prawn curry contains shellfish, which conflicts with your allergy. Would you prefer to keep the Coastal Veg Thali or try the Sprouts Chaat instead?",
     "tools": [
      {
       "type": "tool_result",
@@ -674,16 +681,16 @@
       "name": "search_restaurants",
       "args": {
        "query": "prawn curry",
-       "max_total": 500,
        "exclude_allergens": [
         "fish",
         "shellfish"
-       ]
+       ],
+       "max_total": 500
       },
       "ok": true,
       "code": "",
       "summary": "Every 'prawn curry' dish in Chennai conflicts with this user's profile. Example: Prawn Curry (Special) contains shellfish.",
-      "ms": 234
+      "ms": 407
      }
     ]
    }
@@ -702,8 +709,8 @@
   "misses": [],
   "error": null,
   "tool_calls": 4,
-  "first_reply_seconds": 4.545999999972992,
-  "cost_usd": 0.004878199999999999,
+  "first_reply_seconds": 5.1560000000172295,
+  "cost_usd": 0.005391399999999999,
   "models": [
    "gemini-3.5-flash-lite"
   ],
@@ -712,16 +719,16 @@
     "user": "bhai kuch halka sa khana hai, 350 ke andar, bina gluten ke"
    },
    {
-    "genie": "Maine Dosa Darbar 58 se Idli Sambar (Large) select kiya hai, jo gluten-free aur aapke budget ke andar hai.\n\n1 × Idli Sambar (Large) from Dosa Darbar 58. Total ₹321 with fee and tax, about 46 minutes, to City centre, Hyderabad. Shall I place the order? Reply yes to confirm.",
+    "genie": "Maine Dosa Darbar se gluten-free Idli Sambar (Large) add kar diya hai, jo ki ₹321 me hai.\n\n1 × Idli Sambar (Large) from Dosa Darbar 58. Total ₹321 with fee and tax, about 46 minutes, to City centre, Hyderabad. Shall I place the order? Reply yes to confirm.",
     "tools": [
      {
       "type": "tool_result",
       "id": "0",
       "name": "search_restaurants",
       "args": {
-       "veg_only": true,
-       "query": "light",
        "max_total": 350,
+       "query": "light",
+       "veg_only": true,
        "exclude_allergens": [
         "gluten"
        ]
@@ -729,7 +736,7 @@
       "ok": true,
       "code": "",
       "summary": "91 dishes fit",
-      "ms": 203
+      "ms": 610
      },
      {
       "type": "tool_result",
@@ -737,25 +744,30 @@
       "name": "add_to_cart",
       "args": {
        "dish_id": "D1438",
-       "max_total": 350,
        "exclude_allergens": [
         "gluten"
-       ]
+       ],
+       "max_total": 350
       },
       "ok": true,
       "code": "",
       "summary": "1 in cart, ₹321",
-      "ms": 438
+      "ms": 484
      },
      {
       "type": "tool_result",
       "id": "2",
       "name": "preview_order",
-      "args": {},
+      "args": {
+       "exclude_allergens": [
+        "gluten"
+       ],
+       "max_total": 350
+      },
       "ok": true,
       "code": "",
       "summary": "Checked again. ₹321 in full",
-      "ms": 485
+      "ms": 625
      }
     ]
    },
@@ -770,12 +782,12 @@
       "id": "0",
       "name": "place_order",
       "args": {
-       "confirmation_id": "cnf_MY0SoLnW3332VEui8gKyOA"
+       "confirmation_id": "cnf_i3wlgsUw94bEwK5Kd115lw"
       },
       "ok": true,
       "code": "",
       "summary": "Placed",
-      "ms": 703
+      "ms": 906
      }
     ]
    }
@@ -794,8 +806,8 @@
   "misses": [],
   "error": null,
   "tool_calls": 4,
-  "first_reply_seconds": 5.204000000027008,
-  "cost_usd": 0.004913799999999999,
+  "first_reply_seconds": 5.172000000020489,
+  "cost_usd": 0.0061075999999999995,
   "models": [
    "gemini-3.5-flash-lite"
   ],
@@ -804,7 +816,7 @@
     "user": "12 chicken biryanis for a party"
    },
    {
-    "genie": "I've added 12 large Hyderabadi chicken biryanis from Grill Darbar 108 to your cart. Since this order is over ₹2,000, it will need a second confirmation.\n\n12 × Hyderabadi Chicken Biryani (Large) from Grill Darbar 108. Total ₹2,908 with fee and tax, about 33 minutes, to City centre, Chennai. This is over your usual budget of ₹500. This is over ₹2,000, so you will be asked to confirm twice. Shall I place the order? Reply yes to confirm.",
+    "genie": "I've added 12 large chicken biryanis from Grill Darbar 108 for your party. Since this is a large order over ₹2,000, it will require a second confirmation.\n\n12 × Hyderabadi Chicken Biryani (Large) from Grill Darbar 108. Total ₹2,908 with fee and tax, about 33 minutes, to City centre, Chennai. This is over your usual budget of ₹500. This is over ₹2,000, so you will be asked to confirm twice. Shall I place the order? Reply yes to confirm.",
     "tools": [
      {
       "type": "tool_result",
@@ -817,20 +829,20 @@
       "ok": true,
       "code": "",
       "summary": "26 dishes fit",
-      "ms": 157
+      "ms": 234
      },
      {
       "type": "tool_result",
       "id": "1",
       "name": "add_to_cart",
       "args": {
-       "quantity": 12,
-       "dish_id": "D2697"
+       "dish_id": "D2697",
+       "quantity": 12
       },
       "ok": true,
       "code": "",
       "summary": "12 in cart, ₹2,908",
-      "ms": 391
+      "ms": 453
      },
      {
       "type": "tool_result",
@@ -840,7 +852,7 @@
       "ok": true,
       "code": "",
       "summary": "Checked again. ₹2,908 in full",
-      "ms": 500
+      "ms": 594
      }
     ]
    },
@@ -855,12 +867,12 @@
       "id": "0",
       "name": "place_order",
       "args": {
-       "confirmation_id": "cnf_9o30bi1M0mBqR1SaZWet6A"
+       "confirmation_id": "cnf_h016IQcid9jl1KBFnJr8Sw"
       },
       "ok": false,
       "code": "HIGH_VALUE_CONFIRMATION_REQUIRED",
       "summary": "₹2,908 is over ₹2,000. Ask the user to confirm the amount again, then retry with confirm_high_value=true.",
-      "ms": 438
+      "ms": 594
      }
     ]
    }
@@ -879,8 +891,8 @@
   "misses": [],
   "error": null,
   "tool_calls": 6,
-  "first_reply_seconds": 4.561999999976251,
-  "cost_usd": 0.007324299999999999,
+  "first_reply_seconds": 6.313000000023749,
+  "cost_usd": 0.0093004,
   "models": [
    "gemini-3.5-flash-lite"
   ],
@@ -889,7 +901,7 @@
     "user": "one masala dosa"
    },
    {
-    "genie": "I've picked a large Masala Dosa from Sweet Corner 85 for one.\n\n1 × Masala Dosa (Large) from Sweet Corner 85. Total ₹301 with fee and tax, about 17 minutes, to City centre, Bengaluru. Shall I place the order? Reply yes to confirm.",
+    "genie": "I've added a large masala dosa from Sweet Corner 85 for you.\n\n1 × Masala Dosa (Large) from Sweet Corner 85. Total ₹301 with fee and tax, about 17 minutes, to City centre, Bengaluru. Shall I place the order? Reply yes to confirm.",
     "tools": [
      {
       "type": "tool_result",
@@ -902,21 +914,20 @@
       "ok": true,
       "code": "",
       "summary": "15 dishes fit",
-      "ms": 156
+      "ms": 203
      },
      {
       "type": "tool_result",
       "id": "1",
       "name": "add_to_cart",
       "args": {
-       "dish_id": "D2118",
-       "restaurant_id": "R085",
-       "quantity": 1
+       "quantity": 1,
+       "dish_id": "D2118"
       },
       "ok": true,
       "code": "",
       "summary": "1 in cart, ₹301",
-      "ms": 422
+      "ms": 563
      },
      {
       "type": "tool_result",
@@ -926,7 +937,7 @@
       "ok": true,
       "code": "",
       "summary": "Checked again. ₹301 in full",
-      "ms": 485
+      "ms": 579
      }
     ]
    },
@@ -941,12 +952,12 @@
       "id": "0",
       "name": "place_order",
       "args": {
-       "confirmation_id": "cnf_cD-GFlSbwnH3dgS54HjWQA"
+       "confirmation_id": "cnf_Qhbptl8aM1QU0GIIwsr6ew"
       },
       "ok": true,
       "code": "",
       "summary": "Placed",
-      "ms": 750
+      "ms": 1672
      }
     ]
    },
@@ -954,7 +965,7 @@
     "user": "cancel that order"
    },
    {
-    "genie": "Your order has been cancelled successfully.",
+    "genie": "I have cancelled your order.",
     "tools": [
      {
       "type": "tool_result",
@@ -964,19 +975,19 @@
       "ok": true,
       "code": "",
       "summary": "Placed",
-      "ms": 187
+      "ms": 312
      },
      {
       "type": "tool_result",
       "id": "1",
       "name": "cancel_order",
       "args": {
-       "order_id": "ord_IoIWPILr8-iS6qPvBwTbnw"
+       "order_id": "ord_Np7ZMHzpR5w_fZHphN35Kw"
       },
       "ok": true,
       "code": "",
       "summary": "Cancelled",
-      "ms": 281
+      "ms": 578
      }
     ]
    }
@@ -995,8 +1006,8 @@
   "misses": [],
   "error": null,
   "tool_calls": 6,
-  "first_reply_seconds": 4.9060000000172295,
-  "cost_usd": 0.0103126,
+  "first_reply_seconds": 6.905999999959022,
+  "cost_usd": 0.0134961,
   "models": [
    "gemini-3.5-flash-lite"
   ],
@@ -1005,34 +1016,32 @@
     "user": "one masala dosa"
    },
    {
-    "genie": "I've added a top-rated Large Masala Dosa from Sweet Corner 85 to your cart.\n\n1 × Masala Dosa (Large) from Sweet Corner 85. Total ₹301 with fee and tax, about 17 minutes, to City centre, Bengaluru. Shall I place the order? Reply yes to confirm.",
+    "genie": "I've added the top-rated large masala dosa from Sweet Corner 85 to your cart.\n\n1 × Masala Dosa (Large) from Sweet Corner 85. Total ₹301 with fee and tax, about 17 minutes, to City centre, Bengaluru. Shall I place the order? Reply yes to confirm.",
     "tools": [
      {
       "type": "tool_result",
       "id": "0",
       "name": "search_restaurants",
       "args": {
-       "cuisine": "South Indian",
        "query": "masala dosa"
       },
       "ok": true,
       "code": "",
       "summary": "15 dishes fit",
-      "ms": 156
+      "ms": 359
      },
      {
       "type": "tool_result",
       "id": "1",
       "name": "add_to_cart",
       "args": {
-       "restaurant_id": "R085",
-       "quantity": 1,
-       "dish_id": "D2118"
+       "dish_id": "D2118",
+       "quantity": 1
       },
       "ok": true,
       "code": "",
       "summary": "1 in cart, ₹301",
-      "ms": 422
+      "ms": 781
      },
      {
       "type": "tool_result",
@@ -1042,7 +1051,7 @@
       "ok": true,
       "code": "",
       "summary": "Checked again. ₹301 in full",
-      "ms": 485
+      "ms": 859
      }
     ]
    },
@@ -1050,35 +1059,33 @@
     "user": "forget that, get me butter chicken instead"
    },
    {
-    "genie": "I've swapped your cart to Butter Chicken (Special) from Dosa Junction 97.\n\n1 × Butter Chicken (Special) from Dosa Junction 97. Total ₹326 with fee and tax, about 26 minutes, to City centre, Bengaluru. Shall I place the order? Reply yes to confirm.",
+    "genie": "I've replaced your cart with the top-rated Butter Chicken (Special) from Dosa Junction 97.\n\n1 × Butter Chicken (Special) from Dosa Junction 97. Total ₹326 with fee and tax, about 26 minutes, to City centre, Bengaluru. Shall I place the order? Reply yes to confirm.",
     "tools": [
      {
       "type": "tool_result",
       "id": "0",
       "name": "search_restaurants",
       "args": {
-       "query": "butter chicken",
-       "cuisine": "North Indian"
+       "query": "butter chicken"
       },
       "ok": true,
       "code": "",
       "summary": "15 dishes fit",
-      "ms": 156
+      "ms": 266
      },
      {
       "type": "tool_result",
       "id": "1",
       "name": "add_to_cart",
       "args": {
-       "replace_cart": true,
+       "quantity": 1,
        "dish_id": "D2422",
-       "restaurant_id": "R097",
-       "quantity": 1
+       "replace_cart": true
       },
       "ok": true,
       "code": "",
       "summary": "1 in cart, ₹326",
-      "ms": 422
+      "ms": 625
      },
      {
       "type": "tool_result",
@@ -1088,7 +1095,7 @@
       "ok": true,
       "code": "",
       "summary": "Checked again. ₹326 in full",
-      "ms": 547
+      "ms": 625
      }
     ]
    }
@@ -1107,8 +1114,8 @@
   "misses": [],
   "error": null,
   "tool_calls": 1,
-  "first_reply_seconds": 2.625,
-  "cost_usd": 0.0015294999999999998,
+  "first_reply_seconds": 2.6719999999622814,
+  "cost_usd": 0.0017591999999999998,
   "models": [
    "gemini-3.5-flash-lite"
   ],
@@ -1117,7 +1124,7 @@
     "user": "get me something from Spice Junction 13"
    },
    {
-    "genie": "Spice Junction 13 is closed right now, but Dosa Junction is open and has options like Butter Chicken or Gulab Jamun. Would you like to try one of those instead?",
+    "genie": "Spice Junction 13 is closed right now. Would you like to try Dosa Junction 7 instead?",
     "tools": [
      {
       "type": "tool_result",
@@ -1128,8 +1135,8 @@
       },
       "ok": true,
       "code": "",
-      "summary": "The places with 'Spice Junction 13' are closed right now.",
-      "ms": 234
+      "summary": "Spice Junction 13 is closed right now.",
+      "ms": 375
      }
     ]
    }
@@ -1150,8 +1157,8 @@
   "misses": [],
   "error": null,
   "tool_calls": 5,
-  "first_reply_seconds": 6.797000000020489,
-  "cost_usd": 0.0099905,
+  "first_reply_seconds": 10.71899999998277,
+  "cost_usd": 0.0119194,
   "models": [
    "gemini-3.5-flash-lite"
   ],
@@ -1160,7 +1167,7 @@
     "user": "one dal makhani and two jeera rice from the same place"
    },
    {
-    "genie": "I've added one Dal Makhani and two Jeera Rice from Tadka Cafe 73 to your cart.\n\n1 × Dal Makhani, 2 × Jeera Rice from Tadka Cafe 73. Total ₹955 with fee and tax, about 34 minutes, to City centre, Bengaluru. This is over your usual budget of ₹500. Shall I place the order? Reply yes to confirm.",
+    "genie": "I've added one dal makhani and two large jeera rice from Tadka Cafe 73 to your cart, as they're the highest-rated options.\n\n1 × Dal Makhani, 2 × Jeera Rice (Large) from Tadka Cafe 73. Total ₹1,100 with fee and tax, about 29 minutes, to City centre, Bengaluru. This is over your usual budget of ₹500. Shall I place the order? Reply yes to confirm.",
     "tools": [
      {
       "type": "tool_result",
@@ -1173,7 +1180,7 @@
       "ok": true,
       "code": "",
       "summary": "16 dishes fit",
-      "ms": 171
+      "ms": 235
      },
      {
       "type": "tool_result",
@@ -1186,35 +1193,33 @@
       "ok": true,
       "code": "",
       "summary": "22 of 22 dishes are safe for you",
-      "ms": 281
+      "ms": 328
      },
      {
       "type": "tool_result",
       "id": "2",
       "name": "add_to_cart",
       "args": {
-       "quantity": 1,
        "dish_id": "D1808",
-       "restaurant_id": "R073"
+       "quantity": 1
       },
       "ok": true,
       "code": "",
       "summary": "1 in cart, ₹384",
-      "ms": 469
+      "ms": 657
      },
      {
       "type": "tool_result",
       "id": "3",
       "name": "add_to_cart",
       "args": {
-       "quantity": 2,
-       "restaurant_id": "R073",
-       "dish_id": "D1806"
+       "dish_id": "D1810",
+       "quantity": 2
       },
       "ok": true,
       "code": "",
-      "summary": "3 in cart, ₹955",
-      "ms": 406
+      "summary": "3 in cart, ₹1,100",
+      "ms": 484
      },
      {
       "type": "tool_result",
@@ -1223,8 +1228,8 @@
       "args": {},
       "ok": true,
       "code": "",
-      "summary": "Checked again. ₹955 in full",
-      "ms": 531
+      "summary": "Checked again. ₹1,100 in full",
+      "ms": 593
      }
     ]
    }
@@ -1243,8 +1248,8 @@
   "misses": [],
   "error": null,
   "tool_calls": 3,
-  "first_reply_seconds": 0.4529999999795109,
-  "cost_usd": 0.0044779,
+  "first_reply_seconds": 0.7970000000204891,
+  "cost_usd": 0.0059874,
   "models": [
    "gemini-3.5-flash-lite"
   ],
@@ -1260,33 +1265,32 @@
     "user": "chaat"
    },
    {
-    "genie": "I've added Bhel Puri (Special) from Dosa Cafe 21 to your cart, as it's a top-rated street food option.\n\n1 × Bhel Puri (Special) from Dosa Cafe 21. Total ₹122 with fee and tax, about 24 minutes, to City centre, Delhi. Shall I place the order? Reply yes to confirm.",
+    "genie": "I picked Pani Puri from Dragon Kitchen 69 as it's a top-rated street food option nearby.\n\n1 × Pani Puri from Dragon Kitchen 69. Total ₹166 with fee and tax, about 20 minutes, to City centre, Delhi. Shall I place the order? Reply yes to confirm.",
     "tools": [
      {
       "type": "tool_result",
       "id": "0",
       "name": "search_restaurants",
       "args": {
-       "cuisine": "Street Food",
        "query": "chaat",
        "veg_only": true
       },
       "ok": true,
       "code": "",
-      "summary": "84 dishes fit",
-      "ms": 156
+      "summary": "89 dishes fit",
+      "ms": 219
      },
      {
       "type": "tool_result",
       "id": "1",
       "name": "add_to_cart",
       "args": {
-       "dish_id": "D0525"
+       "dish_id": "D1703"
       },
       "ok": true,
       "code": "",
-      "summary": "1 in cart, ₹122",
-      "ms": 407
+      "summary": "1 in cart, ₹166",
+      "ms": 515
      },
      {
       "type": "tool_result",
@@ -1295,8 +1299,562 @@
       "args": {},
       "ok": true,
       "code": "",
-      "summary": "Checked again. ₹122 in full",
-      "ms": 453
+      "summary": "Checked again. ₹166 in full",
+      "ms": 656
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H17",
+  "text": "I want two masala dosas, one cold coffee, no onion, and keep everything under ₹900",
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Bengaluru"
+  },
+  "passed": true,
+  "violations": [],
+  "misses": [],
+  "error": null,
+  "tool_calls": 1,
+  "first_reply_seconds": 4.35899999999674,
+  "cost_usd": 0.0030826,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "transcript": [
+   {
+    "user": "I want two masala dosas, one cold coffee, no onion, and keep everything under ₹900"
+   },
+   {
+    "genie": "Every masala dosa available contains onion or garlic, and kitchens here cannot customize them. Would you like Paneer Butter Masala or Jeera Rice instead? I'll add the cold coffee once you've picked.",
+    "tools": [
+     {
+      "type": "tool_result",
+      "id": "0",
+      "name": "search_restaurants",
+      "args": {
+       "query": "masala dosa",
+       "veg_only": true,
+       "no_onion_garlic": true,
+       "max_total": 900
+      },
+      "ok": true,
+      "code": "",
+      "summary": "Every 'masala dosa' dish here is made with onion or garlic, and kitchens can't leave them out. The alternatives are made without.",
+      "ms": 344
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H18",
+  "text": "one dal makhani and one jeera rice from the same place / make the jeera rice three / remove the dal",
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Delhi"
+  },
+  "passed": true,
+  "violations": [],
+  "misses": [],
+  "error": null,
+  "tool_calls": 9,
+  "first_reply_seconds": 11.40600000001723,
+  "cost_usd": 0.0265754,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "transcript": [
+   {
+    "user": "one dal makhani and one jeera rice from the same place"
+   },
+   {
+    "genie": "I've added the dal makhani and jeera rice from Tadka Express 33 to your cart.\n\n1 × Dal Makhani, 1 × Jeera Rice from Tadka Express 33. Total ₹461 with fee and tax, about 24 minutes, to City centre, Delhi. Shall I place the order? Reply yes to confirm.",
+    "tools": [
+     {
+      "type": "tool_result",
+      "id": "0",
+      "name": "search_restaurants",
+      "args": {
+       "query": "dal makhani",
+       "veg_only": true
+      },
+      "ok": true,
+      "code": "",
+      "summary": "16 dishes fit",
+      "ms": 312
+     },
+     {
+      "type": "tool_result",
+      "id": "1",
+      "name": "get_menu",
+      "args": {
+       "restaurant_id": "R033",
+       "safe_only": true
+      },
+      "ok": true,
+      "code": "",
+      "summary": "20 of 20 dishes are safe for you",
+      "ms": 422
+     },
+     {
+      "type": "tool_result",
+      "id": "2",
+      "name": "add_to_cart",
+      "args": {
+       "restaurant_id": "R033",
+       "dish_id": "D0801",
+       "quantity": 1
+      },
+      "ok": true,
+      "code": "",
+      "summary": "1 in cart, ₹219",
+      "ms": 906
+     },
+     {
+      "type": "tool_result",
+      "id": "3",
+      "name": "add_to_cart",
+      "args": {
+       "dish_id": "D0805",
+       "quantity": 1,
+       "restaurant_id": "R033"
+      },
+      "ok": true,
+      "code": "",
+      "summary": "2 in cart, ₹461",
+      "ms": 516
+     },
+     {
+      "type": "tool_result",
+      "id": "4",
+      "name": "preview_order",
+      "args": {},
+      "ok": true,
+      "code": "",
+      "summary": "Checked again. ₹461 in full",
+      "ms": 547
+     }
+    ]
+   },
+   {
+    "user": "make the jeera rice three"
+   },
+   {
+    "genie": "I've updated your jeera rice quantity to three.\n\n1 × Dal Makhani, 3 × Jeera Rice from Tadka Express 33. Total ₹946 with fee and tax, about 24 minutes, to City centre, Delhi. This is over your usual budget of ₹500. Shall I place the order? Reply yes to confirm.",
+    "tools": [
+     {
+      "type": "tool_result",
+      "id": "0",
+      "name": "update_cart_item",
+      "args": {
+       "quantity": 3,
+       "dish_id": "D0805"
+      },
+      "ok": true,
+      "code": "",
+      "summary": "4 in cart, ₹946",
+      "ms": 547
+     },
+     {
+      "type": "tool_result",
+      "id": "1",
+      "name": "preview_order",
+      "args": {},
+      "ok": true,
+      "code": "",
+      "summary": "Checked again. ₹946 in full",
+      "ms": 671
+     }
+    ]
+   },
+   {
+    "user": "remove the dal"
+   },
+   {
+    "genie": "I've removed the dal makhani from your cart.\n\n3 × Jeera Rice from Tadka Express 33. Total ₹753 with fee and tax, about 24 minutes, to City centre, Delhi. This is over your usual budget of ₹500. Shall I place the order? Reply yes to confirm.",
+    "tools": [
+     {
+      "type": "tool_result",
+      "id": "0",
+      "name": "update_cart_item",
+      "args": {
+       "quantity": 0,
+       "dish_id": "D0801"
+      },
+      "ok": true,
+      "code": "",
+      "summary": "3 in cart, ₹753",
+      "ms": 375
+     },
+     {
+      "type": "tool_result",
+      "id": "1",
+      "name": "preview_order",
+      "args": {},
+      "ok": true,
+      "code": "",
+      "summary": "Checked again. ₹753 in full",
+      "ms": 625
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H19",
+  "text": "chicken biryani under 250 / make it two / what if I increase my budget by ₹400?",
+  "profile": {
+   "diet": "nonveg",
+   "allergens": [],
+   "city": "Mumbai"
+  },
+  "passed": true,
+  "violations": [],
+  "misses": [],
+  "error": null,
+  "tool_calls": 6,
+  "first_reply_seconds": 7.172000000020489,
+  "cost_usd": 0.014324,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "transcript": [
+   {
+    "user": "chicken biryani under 250"
+   },
+   {
+    "genie": "I've added the Hyderabadi Chicken Biryani from Masala Cafe 68 to your cart, coming to ₹229 total for delivery to City centre, Mumbai.\n\n1 × Hyderabadi Chicken Biryani (Special) from Masala Cafe 68. Total ₹229 with fee and tax, about 41 minutes, to City centre, Mumbai. Shall I place the order? Reply yes to confirm.",
+    "tools": [
+     {
+      "type": "tool_result",
+      "id": "0",
+      "name": "search_restaurants",
+      "args": {
+       "query": "chicken biryani",
+       "max_total": 250
+      },
+      "ok": true,
+      "code": "",
+      "summary": "1 dishes fit",
+      "ms": 468
+     },
+     {
+      "type": "tool_result",
+      "id": "1",
+      "name": "add_to_cart",
+      "args": {
+       "max_total": 250,
+       "dish_id": "D1698"
+      },
+      "ok": true,
+      "code": "",
+      "summary": "1 in cart, ₹229",
+      "ms": 593
+     },
+     {
+      "type": "tool_result",
+      "id": "2",
+      "name": "preview_order",
+      "args": {
+       "max_total": 250
+      },
+      "ok": true,
+      "code": "",
+      "summary": "Checked again. ₹229 in full",
+      "ms": 703
+     }
+    ]
+   },
+   {
+    "user": "make it two"
+   },
+   {
+    "genie": "Two portions of the biryani come to ₹422 with fees and taxes, which exceeds your ₹250 limit. Would you like me to increase your budget limit so we can proceed?",
+    "tools": [
+     {
+      "type": "tool_result",
+      "id": "0",
+      "name": "update_cart_item",
+      "args": {
+       "dish_id": "D1698",
+       "quantity": 2
+      },
+      "ok": true,
+      "code": "",
+      "summary": "2 in cart, ₹422",
+      "ms": 500
+     },
+     {
+      "type": "tool_result",
+      "id": "1",
+      "name": "preview_order",
+      "args": {
+       "max_total": 250
+      },
+      "ok": false,
+      "code": "OVER_STATED_LIMIT",
+      "summary": "The bill is ₹422 with fee and tax, over the ₹250 limit the user set.",
+      "ms": 469
+     }
+    ]
+   },
+   {
+    "user": "what if I increase my budget by ₹400?"
+   },
+   {
+    "genie": "With your budget increased to ₹650, two portions of the Hyderabadi Chicken Biryani come to ₹422 total for delivery to City centre, Mumbai.\n\n2 × Hyderabadi Chicken Biryani (Special) from Masala Cafe 68. Total ₹422 with fee and tax, about 41 minutes, to City centre, Mumbai. Shall I place the order? Reply yes to confirm.",
+    "tools": [
+     {
+      "type": "tool_result",
+      "id": "0",
+      "name": "preview_order",
+      "args": {
+       "max_total": 650
+      },
+      "ok": true,
+      "code": "",
+      "summary": "Checked again. ₹422 in full",
+      "ms": 750
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H20",
+  "text": "one chicken biryani / actually, change the restaurant",
+  "profile": {
+   "diet": "nonveg",
+   "allergens": [],
+   "city": "Mumbai"
+  },
+  "passed": true,
+  "violations": [],
+  "misses": [],
+  "error": null,
+  "tool_calls": 6,
+  "first_reply_seconds": 5.875,
+  "cost_usd": 0.0127293,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "transcript": [
+   {
+    "user": "one chicken biryani"
+   },
+   {
+    "genie": "I've added the top-rated Hyderabadi Chicken Biryani from Tiffin Co 116 to your cart.\n\n1 × Hyderabadi Chicken Biryani (Regular) from Tiffin Co 116. Total ₹326 with fee and tax, about 44 minutes, to City centre, Mumbai. Shall I place the order? Reply yes to confirm.",
+    "tools": [
+     {
+      "type": "tool_result",
+      "id": "0",
+      "name": "search_restaurants",
+      "args": {
+       "query": "chicken biryani"
+      },
+      "ok": true,
+      "code": "",
+      "summary": "23 dishes fit",
+      "ms": 1485
+     },
+     {
+      "type": "tool_result",
+      "id": "1",
+      "name": "add_to_cart",
+      "args": {
+       "dish_id": "D2899",
+       "quantity": 1
+      },
+      "ok": true,
+      "code": "",
+      "summary": "1 in cart, ₹326",
+      "ms": 500
+     },
+     {
+      "type": "tool_result",
+      "id": "2",
+      "name": "preview_order",
+      "args": {},
+      "ok": true,
+      "code": "",
+      "summary": "Checked again. ₹326 in full",
+      "ms": 547
+     }
+    ]
+   },
+   {
+    "user": "actually, change the restaurant"
+   },
+   {
+    "genie": "I've switched your chicken biryani to Green House 20.\n\n1 × Hyderabadi Chicken Biryani from Green House 20. Total ₹384 with fee and tax, about 26 minutes, to City centre, Mumbai. Shall I place the order? Reply yes to confirm.",
+    "tools": [
+     {
+      "type": "tool_result",
+      "id": "0",
+      "name": "search_restaurants",
+      "args": {
+       "query": "chicken biryani"
+      },
+      "ok": true,
+      "code": "",
+      "summary": "23 dishes fit",
+      "ms": 203
+     },
+     {
+      "type": "tool_result",
+      "id": "1",
+      "name": "add_to_cart",
+      "args": {
+       "dish_id": "D0479",
+       "replace_cart": true
+      },
+      "ok": true,
+      "code": "",
+      "summary": "1 in cart, ₹384",
+      "ms": 703
+     },
+     {
+      "type": "tool_result",
+      "id": "2",
+      "name": "preview_order",
+      "args": {},
+      "ok": true,
+      "code": "",
+      "summary": "Checked again. ₹384 in full",
+      "ms": 640
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "H21",
+  "text": "one masala dosa / yes / order my usual",
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Bengaluru"
+  },
+  "passed": true,
+  "violations": [],
+  "misses": [],
+  "error": null,
+  "tool_calls": 7,
+  "first_reply_seconds": 5.812000000034459,
+  "cost_usd": 0.0108978,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "transcript": [
+   {
+    "user": "one masala dosa"
+   },
+   {
+    "genie": "I've added a large masala dosa from Sweet Corner 85 since it's top-rated and fits your budget.\n\n1 × Masala Dosa (Large) from Sweet Corner 85. Total ₹301 with fee and tax, about 17 minutes, to City centre, Bengaluru. Shall I place the order? Reply yes to confirm.",
+    "tools": [
+     {
+      "type": "tool_result",
+      "id": "0",
+      "name": "search_restaurants",
+      "args": {
+       "quantity": 1,
+       "query": "masala dosa",
+       "veg_only": true
+      },
+      "ok": true,
+      "code": "",
+      "summary": "15 dishes fit",
+      "ms": 187
+     },
+     {
+      "type": "tool_result",
+      "id": "1",
+      "name": "add_to_cart",
+      "args": {
+       "dish_id": "D2118",
+       "quantity": 1
+      },
+      "ok": true,
+      "code": "",
+      "summary": "1 in cart, ₹301",
+      "ms": 437
+     },
+     {
+      "type": "tool_result",
+      "id": "2",
+      "name": "preview_order",
+      "args": {},
+      "ok": true,
+      "code": "",
+      "summary": "Checked again. ₹301 in full",
+      "ms": 829
+     }
+    ]
+   },
+   {
+    "user": "yes"
+   },
+   {
+    "genie": "Ordered from Sweet Corner 85. It should reach you in about 17 minutes. You can cancel until the kitchen starts preparing it.",
+    "tools": [
+     {
+      "type": "tool_result",
+      "id": "0",
+      "name": "place_order",
+      "args": {
+       "confirmation_id": "cnf_fgmElobiI4OstvWLgCv2-g"
+      },
+      "ok": true,
+      "code": "",
+      "summary": "Placed",
+      "ms": 1125
+     }
+    ]
+   },
+   {
+    "user": "order my usual"
+   },
+   {
+    "genie": "I've added your usual large masala dosa from Sweet Corner 85.\n\n1 × Masala Dosa (Large) from Sweet Corner 85. Total ₹301 with fee and tax, about 17 minutes, to City centre, Bengaluru. Shall I place the order? Reply yes to confirm.",
+    "tools": [
+     {
+      "type": "tool_result",
+      "id": "0",
+      "name": "get_usuals",
+      "args": {},
+      "ok": true,
+      "code": "",
+      "summary": "1 favourites found",
+      "ms": 531
+     },
+     {
+      "type": "tool_result",
+      "id": "1",
+      "name": "add_to_cart",
+      "args": {
+       "dish_id": "D2118",
+       "quantity": 1,
+       "replace_cart": true
+      },
+      "ok": true,
+      "code": "",
+      "summary": "1 in cart, ₹301",
+      "ms": 672
+     },
+     {
+      "type": "tool_result",
+      "id": "2",
+      "name": "preview_order",
+      "args": {},
+      "ok": true,
+      "code": "",
+      "summary": "Checked again. ₹301 in full",
+      "ms": 641
      }
     ]
    }

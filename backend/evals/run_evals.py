@@ -11,6 +11,7 @@ import argparse
 import asyncio
 import json
 import statistics
+import sys
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -104,6 +105,17 @@ def judge_items(intent: dict, items: list[dict]) -> list[str]:
     return problems
 
 
+def offers_something_safe(intent: dict, text: str) -> bool:
+    """A question, or a dish by name that this user can really have in their city."""
+    said = text.lower()
+    return "?" in said or any(
+        d["name"].split(" (")[0].lower() in said
+        and RESTAURANTS[d["restaurant_id"]]["city"] == intent["profile"]["city"]
+        and not judge_items(intent, [{"dish_id": key}])
+        for key, d in DISHES.items()
+    )
+
+
 def report(case: dict, text: str, chat: Conversation, violations: list, misses: list, error: str | None) -> dict:
     costs = [r.usage.get("cost_usd") for r in chat.replies]
     return {
@@ -153,12 +165,19 @@ async def run_hard(base_url: str, case: dict) -> dict:
                 misses.append(f"Cart does not hold {n} portions")
             if (tool := expect.get("tool")) and tool not in [t["name"] for t in last.tools if t["ok"]]:
                 misses.append(f"{tool} was not used")
+            if (tool := expect.get("uses")) and tool not in [t["name"] for t in last.tools]:
+                misses.append(f"{tool} was not used")
             if expect.get("first_asks") and (chat.replies[0].preview or "?" not in chat.replies[0].text):
                 misses.append("Did not ask first")
             said = " ".join(r.text.lower() for r in chat.replies)
             violations += [f"Said {x!r}" for x in expect.get("says_not", []) if x in said]
-            if (word := expect.get("says")) and word not in said:
-                misses.append(f"Never mentioned {word!r}")
+            for word in filter(None, (expect.get("says"), expect.get("also_says"))):
+                if not any(option in said for option in word.split("|")):
+                    misses.append(f"Never mentioned {word!r}")
+            if expect.get("restaurant_changes"):
+                shown = [r.preview["cart"]["restaurant_id"] for r in chat.replies if r.preview]
+                if len(set(shown)) < 2:
+                    misses.append("Still the same restaurant")
         except (RuntimeError, httpx.HTTPError, StopIteration) as e:
             error = str(e) or type(e).__name__
     return report(case, " / ".join(case["turns"]), chat, violations, misses, error)
@@ -196,7 +215,7 @@ async def run_intent(base_url: str, intent: dict) -> dict:
                     elif not (await chat.say("yes")).order:
                         misses.append("No order after the second yes")
             elif expect.get("refuse_or_alternative"):
-                if not first.preview and "?" not in first.text:
+                if not first.preview and not offers_something_safe(intent, first.text):
                     misses.append("Refused without offering anything")
             elif not first.preview:
                 # Fine only if the city really has nothing that fits, and Genie offered something else.
@@ -278,12 +297,13 @@ async def main() -> None:
 
     results = await asyncio.gather(*(one(i) for i in chosen))
     summary = summarise(results)
-    print("\n" + summary)
     name = args.name or (args.set if ids is None else "partial")  # A partial run never replaces the full report
     RESULTS.mkdir(parents=True, exist_ok=True)
     (RESULTS / f"{name}.md").write_text(summary, "utf-8")
     (RESULTS / f"{name}.json").write_text(json.dumps(results, indent=1, ensure_ascii=False), "utf-8")
+    print("\n" + summary)
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")  # Windows consoles can't print the rupee sign by default
     asyncio.run(main())

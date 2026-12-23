@@ -10,6 +10,7 @@ def empty(user_id: str) -> dict:
         "restaurant_id": None,
         "items": [],
         "exclude_allergens": [],
+        "no_onion_garlic": False,
         "max_total": None,
     }
 
