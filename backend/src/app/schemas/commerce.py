@@ -18,6 +18,7 @@ class DishOut(BaseModel):
     prep_minutes: int
     safe_for_you: bool = Field(description="Passes this user's diet and allergens. Decided by the server.")
     unsafe_reason: str | None = None
+    image_url: str | None = Field(default=None, description="Photo of this kind of dish")
 
 
 class DishHit(DishOut):
@@ -37,6 +38,7 @@ class RestaurantOut(BaseModel):
     open_hours: str = Field(description="Usual hours, for information only")
     distance_km: float
     travel_minutes: int
+    image_url: str | None = Field(default=None, description="Photo typical of the cuisine, not of this place")
 
 
 class RestaurantHit(RestaurantOut):
@@ -71,6 +73,7 @@ class CartLine(BaseModel):
     spice_level: int
     allergens: list[str]
     for_person: str | None = Field(default=None, description="Set only on group orders")
+    image_url: str | None = None
 
 
 class SafetyCheck(BaseModel):

@@ -53,6 +53,7 @@ Limits the user states ("under 300", "no peanuts", "no onion") are read by code 
 
 ## Decisions worth knowing
 
+- **Food cards.** When a reply suggests dishes, code builds the cards from the search result, so the model can't invent a dish, price or photo. Photo addresses are removed from what the model reads, because it can't see them and they cost tokens.
 - **Opening hours.** `is_open` decides whether a restaurant can take orders. `open_hours` is shown but not enforced, because the dataset treats `is_open` as the authority.
 - **The bill.** Item total, plus delivery (₹15 up to 3 km, ₹25 up to 7 km, ₹35 beyond), plus 5% GST. Limits like "under 300" apply to the full bill.
 - **ETA.** Longest prep time in the cart, plus straight-line distance at 25 km/h.
@@ -67,6 +68,7 @@ The order simulator keeps its state in MongoDB, and each step only applies if th
 
 ## Known limits
 
+- Photos aren't of the exact plate. Four are close matches: Paneer Biryani, Fruit Custard, Sprouts Chaat and Veg Manchurian.
 - Payment isn't simulated. Orders are placed without a payment step, because the brief doesn't ask for one.
 - Rate limits are kept in memory, so they are per process.
 - Voice needs a browser with the Web Speech API, such as Chrome.

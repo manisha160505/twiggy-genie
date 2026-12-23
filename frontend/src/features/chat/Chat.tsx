@@ -8,6 +8,7 @@ import { CartPanel, useCart } from "@/features/cart/CartPanel";
 import { OrderTracker } from "@/features/orders/OrderTracker";
 import { api, rupees } from "@/lib/api";
 import type { Message } from "@/lib/types";
+import { DishCards } from "./DishCards";
 import { ToolTrace } from "./ToolTrace";
 import { useChat } from "./useChat";
 import { useVoice } from "./useVoice";
@@ -42,19 +43,22 @@ function Opening({ onPick }: { onPick: (text: string) => void }) {
   );
 }
 
-function GenieMessage({ message, live }: { message: Message; live: boolean }) {
+function GenieMessage({ message, live, onPick }: { message: Message; live: boolean; onPick?: (text: string) => void }) {
   return (
     <div className="space-y-3">
       <ToolTrace calls={message.trace ?? []} />
-      {message.cards?.map((card, i) => (
-        <div key={i} className="max-w-md">
-          {card.kind === "order" ? (
-            <OrderTracker initial={card.data} />
-          ) : (
-            <Bill cart={card.data.cart} footer={<p className="mt-3 text-soft">Delivering to {card.data.delivery_address}</p>} />
-          )}
-        </div>
-      ))}
+      {message.cards?.map(
+        (card, i) =>
+          card.kind !== "dishes" && (
+            <div key={i} className="max-w-md">
+              {card.kind === "order" ? (
+                <OrderTracker initial={card.data} />
+              ) : (
+                <Bill cart={card.data.cart} footer={<p className="mt-3 text-soft">Delivering to {card.data.delivery_address}</p>} />
+              )}
+            </div>
+          ),
+      )}
       {message.text ? (
         <p className="max-w-prose text-lg leading-relaxed whitespace-pre-line">{message.text.trim()}</p>
       ) : (
@@ -66,6 +70,7 @@ function GenieMessage({ message, live }: { message: Message; live: boolean }) {
           </p>
         )
       )}
+      {message.cards?.map((card, i) => card.kind === "dishes" && <DishCards key={i} {...card.data} onPick={onPick} />)}
     </div>
   );
 }
@@ -82,7 +87,7 @@ export function Chat() {
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
-  }, [messages, awaitingYes]);
+  }, [messages, awaitingYes, busy]);
 
   async function say(text: string): Promise<string> {
     if (busy || !text.trim()) return "";
@@ -110,7 +115,7 @@ export function Chat() {
                   {m.text}
                 </p>
               ) : (
-                <GenieMessage key={i} message={m} live={busy && i === messages.length - 1} />
+                <GenieMessage key={i} message={m} live={busy && i === messages.length - 1} onPick={!busy && i === messages.length - 1 ? say : undefined} />
               ),
             )}
             {awaitingYes && !busy && (

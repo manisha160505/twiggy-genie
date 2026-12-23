@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { FoodPhoto } from "@/components/FoodPhoto";
 import { api, messageOf } from "@/lib/api";
 import type { Restaurant } from "@/lib/types";
 
@@ -62,7 +63,8 @@ export function StartGroup() {
       <ul className="mt-4 divide-y divide-line rounded-lg bg-paper">
         {places?.map((r) => (
           <li key={r.restaurant_id} className="flex items-center justify-between gap-3 px-5 py-3">
-            <div>
+            <FoodPhoto url={r.image_url} className="size-16" />
+            <div className="mr-auto">
               <p className="text-lg font-semibold">{r.name}</p>
               <p className="text-soft">
                 {r.cuisine}, rated {r.rating}, {r.travel_minutes} min away

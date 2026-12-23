@@ -173,3 +173,30 @@ async def test_closed_restaurant_is_called_closed(user):
     model = Script([("search_restaurants", {"query": "Spice Junction 13"})], ["It's closed."])
     events, _ = await say(user, new_conversation(user["_id"]), model, "something from Spice Junction 13")
     assert "Spice Junction 13 is closed right now." in [e.get("summary") for e in events]
+
+
+def shown(events):
+    return next((e["data"] for e in events if e["type"] == "card" and e["kind"] == "dishes"), None)
+
+
+async def test_alternatives_come_with_food_cards(user):
+    model = Script([("search_restaurants", {"query": "masala dosa"})], ["Those have onion. What else?"])
+    convo = new_conversation(user["_id"])
+    events, _ = await say(user, convo, model, "masala dosa, no onion")
+    card = shown(events)
+    assert card["instead"] and card["dishes"]
+    assert all(d["safe_for_you"] and d["jain_friendly"] and d["restaurant_name"] for d in card["dishes"])
+    assert "image_url" in card["dishes"][0] and "image_url" not in str(convo["contents"])  # The model never gets them
+
+
+async def test_only_dishes_genie_names_are_shown(user):
+    model = Script([("search_restaurants", {"query": "dosa", "quantity": 2})], ["How about a Mysore Masala Dosa?"])
+    events, _ = await say(user, new_conversation(user["_id"]), model, "what dosas are there")
+    assert ["Mysore Masala Dosa" in d["name"] for d in shown(events)["dishes"]] == [True]
+    assert shown(events)["quantity"] == 2
+
+
+async def test_no_food_cards_beside_a_bill(user):
+    model = Script([("search_restaurants", {"query": "masala dosa"})], ADD, ["A Mysore Masala Dosa it is."])
+    events, _ = await say(user, new_conversation(user["_id"]), model, "a masala dosa")
+    assert shown(events) is None

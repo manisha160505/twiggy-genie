@@ -21,6 +21,8 @@ Streamable HTTP at `/mcp`, with `Authorization: Bearer <token>`. An asterisk mar
 
 `exclude_allergens`, `max_total` and `no_onion_garlic` are limits the user stated for this order. Preview and placement enforce them along with the profile. On `preview_order`, a `max_total` of 0 removes an earlier cap.
 
+Dishes, restaurants and cart lines carry an `image_url`. Dish photos show the kind of dish, and restaurant photos a typical dish of the cuisine. The dataset has no photos, so these are 46 freely licensed ones, credited in `backend/data/food_photos.json` and at `/credits`.
+
 ## Refusals
 
 A refused MCP call is a tool error whose text is `CODE: message`. The HTTP API returns `{"code", "message"}`.
@@ -65,6 +67,7 @@ Interactive docs with full schemas are at `/docs`. Every route needs a login, ei
 | `GET /api/suggestions`, `/api/activity` | Ideas for the time of day, and every tool call made for this user |
 | `/api/groups/...` | Start, join, pick and check out. Guests join with the link, without an account |
 | `GET /api/attack-lab`, `POST /api/attack-lab/{id}/run` | Attack Lab |
+| `GET /api/food/{file}`, `/api/food-credits` | Open. Dish photos, and their authors and licences |
 | `GET /healthz` | Open. Health check |
 
 ## Database

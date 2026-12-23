@@ -196,6 +196,8 @@ class Turn:
         system = build_system(self.user, cap, avoiding, bool(self.convo.get("no_onion_garlic")))
         cart_dirty, preview = False, None
         refusal, stuck = "", False  # Why the latest preview was refused, and whether the model is just repeating it
+        last_search: dict | None = None
+        portions = 1  # How many the latest search priced
         dead_end: dict | None = None  # The latest search that found nothing, and why
         heard = ""  # What the model said in its latest round
 
@@ -235,6 +237,8 @@ class Turn:
                         yield event
                 if "data" in result:
                     if call.name == "search_restaurants":
+                        last_search = result["data"]
+                        portions = (call.args or {}).get("quantity") or 1
                         dead_end = result["data"].get("no_match")  # A later search that works clears it
                     if call.name in CART_EDITS:
                         cart_dirty, preview, refusal = True, None, ""
@@ -243,7 +247,9 @@ class Turn:
                 elif call.name == "preview_order":
                     stuck = refusal == result["error"]
                     preview, refusal = None, result["error"]
-                payload = {"result": result["data"]} if "data" in result else {"error": result["error"]}
+                payload = (
+                    {"result": _without_photos(result["data"])} if "data" in result else {"error": result["error"]}
+                )
                 responses.append(
                     types.Part(function_response=types.FunctionResponse(id=call.id, name=call.name, response=payload))
                 )
@@ -284,6 +290,8 @@ class Turn:
                 yield self._say(f"\n\n{offer}")
         elif not self.said.strip():
             yield self._say("I couldn't work that out. Could you tell me a dish or cuisine you'd like?")
+        if last_search and not preview and not cart_dirty and (dishes := _dishes_to_show(last_search, self.said)):
+            yield self._card("dishes", {"instead": bool(dead_end), "quantity": portions, "dishes": dishes})
 
     def _limits_for(self, tool: str, args: dict) -> dict:
         """Limits the user stated are attached here, so the model can't forget or loosen them."""
@@ -379,6 +387,38 @@ def _offer(dead_end: dict) -> str:
         f"{d['name']} from {dead_end['alternative_restaurants'][d['dish_id']]}" for d in dead_end["alternatives"][:2]
     ]
     return f"I could get you {' or '.join(names)} instead. Would you like one?" if names else ""
+
+
+def _without_photos(data: Any) -> Any:
+    """The model can't see photos, so their addresses would only cost tokens."""
+    if isinstance(data, dict):
+        return {k: _without_photos(v) for k, v in data.items() if k != "image_url"}
+    return [_without_photos(v) for v in data] if isinstance(data, list) else data
+
+
+def _dishes_to_show(search: dict, said: str) -> list[dict]:
+    """The dishes this reply talks about, taken from the search itself so names, prices and photos are real."""
+    if no_match := search.get("no_match"):
+        places = no_match["alternative_restaurants"]
+        found = [{**d, "restaurant_name": places[d["dish_id"]]} for d in no_match["alternatives"]]
+    else:
+        found = [{**d, "restaurant_name": r["name"]} for r in search["restaurants"] for d in r["matching_dishes"]]
+    said = said.lower()
+
+    def recipe(d: dict) -> str:
+        return d["name"].split(" (")[0].lower()
+
+    mentioned, rest = set(), said
+    for name in sorted({recipe(d) for d in found}, key=len, reverse=True):
+        if name in rest:  # Longest first, so "Mysore Masala Dosa" isn't also read as "Masala Dosa"
+            mentioned.add(name)
+            rest = rest.replace(name, " ")
+    named = [d for d in found if recipe(d) in mentioned]
+    named.sort(key=lambda d: d["restaurant_name"].lower() not in said)  # Places it mentioned come first
+    picked: dict[str, dict] = {}
+    for d in named or (found if no_match else []):
+        picked.setdefault(recipe(d), d)
+    return list(picked.values())[:4]
 
 
 def _root_cause(e: BaseException) -> BaseException:

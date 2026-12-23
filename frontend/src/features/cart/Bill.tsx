@@ -1,6 +1,7 @@
 import { Check, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import { DietMark } from "@/components/DietMark";
+import { FoodPhoto } from "@/components/FoodPhoto";
 import { rupees } from "@/lib/api";
 import type { Cart, CartLine, SafetyCheck } from "@/lib/types";
 
@@ -43,6 +44,7 @@ export function Bill({ cart, controls, footer }: { cart: Cart; controls?: (line:
       <ul className="divide-y divide-dashed divide-line border-b border-dashed border-line">
         {cart.items.map((line) => (
           <li key={line.dish_id + line.for_person} className="flex items-start gap-2 py-2.5">
+            <FoodPhoto url={line.image_url} className="mr-1 size-12" />
             <span className="pt-1">
               <DietMark type={line.veg_type} />
             </span>

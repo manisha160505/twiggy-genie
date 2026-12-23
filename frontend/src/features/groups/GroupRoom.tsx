@@ -4,6 +4,7 @@ import { Minus, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { DietMark } from "@/components/DietMark";
+import { FoodPhoto } from "@/components/FoodPhoto";
 import { Wordmark } from "@/components/Wordmark";
 import { AllergenPicker, DietPicker } from "@/features/auth/ProfileFields";
 import { useSession } from "@/features/auth/UserProvider";
@@ -108,7 +109,8 @@ export function GroupRoom({ code }: { code: string }) {
       {group && (
         <>
           <div className="mt-6 flex flex-wrap items-end justify-between gap-3">
-            <div>
+            <FoodPhoto url={group.restaurant.image_url} className="size-20" />
+            <div className="mr-auto">
               <h1 className="font-display text-3xl font-bold">{group.restaurant.name}</h1>
               <p className="text-lg text-soft">
                 Group order by {group.host_name}
@@ -131,6 +133,7 @@ export function GroupRoom({ code }: { code: string }) {
                     const n = mine[d.dish_id] ?? 0;
                     return (
                       <li key={d.dish_id} className="flex items-center gap-3 px-4 py-3">
+                        <FoodPhoto url={d.image_url} className={`size-16 ${d.safe_for_you ? "" : "opacity-50"}`} />
                         <DietMark type={d.veg_type} />
                         <div className="min-w-0 flex-1">
                           <p className={`font-medium ${d.safe_for_you ? "" : "text-soft"}`}>{d.name}</p>

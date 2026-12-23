@@ -4,13 +4,14 @@ import logging
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from mcp.server.transport_security import TransportSecuritySettings
 
 from app.api.routes import auth, chat, commerce, groups, lab
 from app.core.exceptions import DomainError
 from app.database import session
 from app.mcp_server.server import build_server
-from app.services import simulator
+from app.services import photos, simulator
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -53,6 +54,21 @@ async def health() -> dict:
 
 for module in (auth, commerce, chat, groups, lab):
     app.include_router(module.router, prefix="/api")
+
+
+class Photos(StaticFiles):
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "public, max-age=604800"
+        return response
+
+
+@app.get("/api/food-credits", tags=["photos"])
+async def food_credits() -> list[dict]:
+    return photos.credits()
+
+
+app.mount(photos.ROUTE, Photos(directory=photos.FOLDER, check_dir=False))
 
 # Last, because it answers every path the API doesn't: /mcp is the only one that exists.
 app.mount("/", mcp_app)

@@ -8,6 +8,7 @@ from app.core.exceptions import DomainError, not_found
 from app.core.pricing import bill, travel_minutes
 from app.repositories import carts, catalog
 from app.schemas.commerce import CartLine, CartOut, SafetyCheck
+from app.services import photos
 from app.services.catalog import _clean_dish_name, distance_to, orderable_restaurant
 from app.services.guardrails import Verdict, assess, normalize_allergens
 
@@ -180,6 +181,7 @@ async def render(user: dict, cart: dict) -> CartOut:
                 spice_level=d["spice_level"],
                 allergens=d.get("allergens") or [],
                 for_person=(item.get("eater") or {}).get("name"),
+                image_url=photos.for_dish(d["name"]),
             )
         )
     money = bill(sum(line.line_total for line in lines), km)

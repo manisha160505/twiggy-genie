@@ -16,6 +16,7 @@ from app.schemas.commerce import (
     RestaurantOut,
     SearchResult,
 )
+from app.services import photos
 from app.services.guardrails import assess, normalize_allergens
 
 _STOPWORDS = set(
@@ -101,6 +102,7 @@ def restaurant_out(r: dict, user: dict) -> RestaurantOut:
         open_hours=r["open_hours"],
         distance_km=round(km, 1),
         travel_minutes=travel_minutes(km),
+        image_url=photos.for_restaurant(r),
     )
 
 
@@ -118,6 +120,7 @@ def dish_out(d: dict, diet: str, allergens: list[str]) -> DishOut:
         prep_minutes=d["prep_minutes"],
         safe_for_you=verdict.ok,
         unsafe_reason=verdict.reason or None,
+        image_url=photos.for_dish(d["name"]),
     )
 
 

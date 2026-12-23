@@ -141,6 +141,11 @@ export function SettingsForm() {
       {user && <ProfileForm user={user} />}
       <ConnectAssistant />
       <Activity />
+      <p className="text-soft">
+        <a className="underline" href="/credits">
+          Photo credits
+        </a>
+      </p>
     </main>
   );
 }

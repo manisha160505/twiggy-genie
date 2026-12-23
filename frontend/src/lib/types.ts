@@ -24,6 +24,7 @@ export interface CartLine {
   spice_level: number;
   allergens: string[];
   for_person: string | null;
+  image_url?: string | null;
 }
 export interface SafetyCheck {
   label: string;
@@ -68,6 +69,12 @@ export interface Dish {
   rating: number;
   safe_for_you: boolean;
   unsafe_reason: string | null;
+  image_url?: string | null;
+}
+export interface DishOption extends Dish {
+  restaurant_name: string;
+  eta_minutes: number;
+  payable: number;
 }
 export interface Restaurant {
   restaurant_id: string;
@@ -76,6 +83,7 @@ export interface Restaurant {
   rating: number;
   is_open: boolean;
   travel_minutes: number;
+  image_url?: string | null;
 }
 export interface ToolCall {
   id: string;
@@ -86,7 +94,7 @@ export interface ToolCall {
   summary?: string;
   ms?: number;
 }
-export type Card = { kind: "preview"; data: Preview } | { kind: "order"; data: Order };
+export type Card = { kind: "preview"; data: Preview } | { kind: "order"; data: Order } | { kind: "dishes"; data: { instead: boolean; quantity: number; dishes: DishOption[] } };
 export interface Message {
   role: "user" | "genie";
   text: string;

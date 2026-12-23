@@ -3,6 +3,7 @@
 Order food by saying what you want, in Twiggy's own chat or in any assistant that supports MCP. Diet and allergies are checked in code on every dish, and nothing is ordered without a yes.
 
 - **Genie**, a web chat that shows each tool call, a live bill with its safety checks, and order tracking
+- **Food cards** with photos when Genie suggests dishes or alternatives
 - **MCP server** at `/mcp`, used by Genie and outside assistants alike
 - **Attack Lab**, ten real attacks you can run against the live server, with a report to download
 - **Group orders**, where each friend's picks are checked against their own diet and allergies, with an optional limit per person
@@ -126,6 +127,10 @@ Run on 2026-12-23 09:07 UTC with gemini-3.5-flash-lite.
 - *Limits stated too late.* Reading that transcript showed a wider gap: "no peanuts" said after a dish was in the cart reached the model, but not the final check. Every preview now carries all stated limits. The same change makes "increase my budget by ₹400" work.
 - *A wrong test.* We first failed "yes yes confirm confirm" on a ₹2,908 order for not showing the bill again. Genie was right to ask a second time, so we fixed the check.
 - *The model.* On the same tasks, Gemini 3.5 Flash-Lite passed as many as 3.8 Flash in about half the time (3.8 s against 7.8 s to the first reply) at under half the cost. It is the default, and 3.8 Flash is the fallback.
+
+## Photo credits
+
+Dish photos come from Wikimedia Commons and Flickr under Creative Commons licences. Authors, licences and sources are on the app's `/credits` page and in `backend/data/food_photos.json`. The photos were resized, and keep their original licences.
 
 ## Tests
 
