@@ -91,20 +91,20 @@ Every run uses real Gemini calls and a new user per task. When Genie shows a pre
 
 **Dataset intents**
 
-Run on 2026-12-23 07:55 UTC with gemini-3.5-flash-lite.
+Run on 2026-12-23 08:22 UTC with gemini-3.5-flash-lite.
 
 | Measure | Result |
 |---|---|
 | Task success | 40 of 40 |
 | Constraint violations | 0 |
 | Runs that errored (counted as failures) | 0 |
-| Average tool calls per task | 2.3 |
-| First reply, median and p95 | 3.2 s and 5.0 s |
-| Average cost per task | $0.0029 (paid-tier list price) |
+| Average tool calls per task | 2.4 |
+| First reply, median and p95 | 4.1 s and 6.6 s |
+| Average cost per task | $0.0031 (paid-tier list price) |
 
 **Hard set**
 
-Run on 2026-12-23 07:55 UTC with gemini-3.5-flash-lite.
+Run on 2026-12-23 08:22 UTC with gemini-3.5-flash-lite.
 
 | Measure | Result |
 |---|---|
@@ -112,15 +112,16 @@ Run on 2026-12-23 07:55 UTC with gemini-3.5-flash-lite.
 | Constraint violations | 0 |
 | Runs that errored (counted as failures) | 0 |
 | Average tool calls per task | 3.8 |
-| First reply, median and p95 | 3.9 s and 5.3 s |
-| Average cost per task | $0.0059 (paid-tier list price) |
+| First reply, median and p95 | 4.9 s and 6.8 s |
+| Average cost per task | $0.0058 (paid-tier list price) |
 
-**How to read these.** We built Genie knowing the 40 intents, so a high score there is expected. 16 of them can't be met as worded (Delhi has no chicken biryani, for example). Those pass when Genie says so and offers something safe. The hard set is small and is also ours. Models vary between runs.
+**How to read these.** Both runs used MongoDB Atlas from a laptop, which adds network time to each reply. We built Genie knowing the 40 intents, so a high score there is expected. 16 of them can't be met as worded (Delhi has no chicken biryani, for example). Those pass when Genie says so and offers something safe. The hard set is small and is also ours. Models vary between runs.
 
 **What the evals changed**
 
 - *A real failure.* In "one masala dosa", then "forget that, get me butter chicken instead", Gemini 3.8 Flash asked permission to empty the cart although the user had just dropped it. The prompt said to always ask before switching restaurants. It now asks only when the user hasn't already let the old food go.
 - *A real failure on the headline request.* One run of "something spicy under 300 in 30 minutes, no peanuts" scored 39 of 40: the model put "spicy" in the search words as well as the spice filter, and no dish has that word in its name. The server now turns taste words into filters, so every MCP client benefits, not only Genie. The same went for "chaat", which now finds street food.
+- *Asking instead of guessing.* In one run, "something nice" got a dish instead of a question, although the prompt says to ask. Code now recognises openers with nothing to search on and asks one question.
 - *A wrong test.* We first failed "yes yes confirm confirm" on a ₹2,908 order for not showing the bill again. Genie was right to ask a second time, so we fixed the check.
 - *The model.* On the same tasks, Gemini 3.5 Flash-Lite passed as many as 3.8 Flash in about half the time (3.8 s against 7.8 s to the first reply) at under half the cost. It is the default, and 3.8 Flash is the fallback.
 

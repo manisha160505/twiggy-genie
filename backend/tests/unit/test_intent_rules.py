@@ -68,6 +68,18 @@ def test_stated_cap(text, expected):
     assert rules.stated_cap(text) == expected
 
 
+@pytest.mark.parametrize("text", ["something nice", "I'm hungry", "order food please", "mujhe bhook lagi hai"])
+def test_nothing_to_go_on(text):
+    assert rules.gives_nothing_to_go_on(text)
+
+
+@pytest.mark.parametrize(
+    "text", ["something spicy", "chaat", "good biryani", "food under 300", "something in 20 minutes", "yes"]
+)
+def test_something_to_go_on(text):
+    assert not rules.gives_nothing_to_go_on(text)
+
+
 def test_reference_without_anything_to_refer_to():
     assert rules.refers_to_nothing("make it two", cart_empty=True, first_message=True)
     assert not rules.refers_to_nothing("make it two", cart_empty=False, first_message=True)

@@ -50,6 +50,19 @@ def refers_to_nothing(text: str, cart_empty: bool, first_message: bool) -> bool:
     return cart_empty and first_message and bool(_REFERS_BACK.search(text))
 
 
+_SAYS_NOTHING = set(
+    "i i'm im me my we am is are feel feeling want would like need get give order have a an the some something "
+    "anything whatever food khana kuch mujhe chahiye bhook lagi hai nice good great tasty yummy delicious nicely "
+    "hungry starving eat to for please pls can you could now today bhai yaar accha achha".split()
+)
+
+
+def gives_nothing_to_go_on(text: str) -> bool:
+    """ "Something nice", "I'm hungry": no dish, cuisine, taste, price or time, so a search would be a guess."""
+    words = _words(text)
+    return bool(words) and all(w in _SAYS_NOTHING for w in words)
+
+
 _AVOID_LEAD = re.compile(
     r"\b(?:allergic to|allergy to|allergies to|allergic|no|without|avoid|avoiding|bina|minus)\s+(.{2,60})",
     re.I,

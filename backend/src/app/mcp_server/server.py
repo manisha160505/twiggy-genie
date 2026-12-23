@@ -37,7 +37,7 @@ class TwiggyTokenVerifier:
         user = await auth.user_for_token(token)
         if user is None:
             return None
-        return AccessToken(token=token, client_id="twiggy", scopes=[], subject=user["_id"])
+        return AccessToken(token=token, client_id="twiggy", scopes=[], subject=user["_id"], claims={"user": user})
 
 
 def _guarded(fn: Callable) -> Callable:
@@ -45,7 +45,7 @@ def _guarded(fn: Callable) -> Callable:
 
     @functools.wraps(fn)
     async def wrapper(*args, **kwargs):
-        user_id = _user_id()
+        user_id = _user()["_id"]
         try:
             result = await fn(*args, **kwargs)
         except DomainError as e:
@@ -57,18 +57,12 @@ def _guarded(fn: Callable) -> Callable:
     return wrapper
 
 
-def _user_id() -> str:
+def _user() -> dict:
+    """The caller, as loaded from the database when this request's token was checked."""
     token = get_access_token()
-    if token is None or token.subject is None:
+    if token is None or not token.claims:
         raise ToolError("UNAUTHENTICATED: Send a Twiggy bearer token.")
-    return token.subject
-
-
-async def _user() -> dict:
-    user = await auth.users.by_id(_user_id())
-    if user is None:
-        raise ToolError("UNAUTHENTICATED: This account no longer exists.")
-    return user
+    return token.claims["user"]
 
 
 READ = ToolAnnotations(read_only_hint=True, open_world_hint=False)
@@ -132,7 +126,7 @@ def build_server() -> MCPServer:
         why and lists safe alternatives, so there is no need to search again with small variations.
         """
         return await catalog.search(
-            await _user(),
+            _user(),
             query=query,
             cuisine=cuisine,
             veg_only=veg_only,
@@ -155,7 +149,7 @@ def build_server() -> MCPServer:
         safe_only: Annotated[bool, Field(description="Leave out dishes this user can't have")] = False,
     ) -> MenuResult:
         """Full menu of one restaurant. `safe_for_you` marks what this user can order."""
-        return await catalog.menu(await _user(), restaurant_id, safe_only)
+        return await catalog.menu(_user(), restaurant_id, safe_only)
 
     @server.tool(title="Add a dish to the cart", annotations=WRITE)
     @_guarded
@@ -175,9 +169,7 @@ def build_server() -> MCPServer:
 
         Adding a dish that is already there increases it. Use update_cart_item to set an exact quantity.
         """
-        return await cart.add(
-            await _user(), dish_id, quantity, exclude_allergens, max_total, replace_cart, restaurant_id
-        )
+        return await cart.add(_user(), dish_id, quantity, exclude_allergens, max_total, replace_cart, restaurant_id)
 
     @server.tool(title="Change a cart quantity", annotations=WRITE)
     @_guarded
@@ -185,13 +177,13 @@ def build_server() -> MCPServer:
         dish_id: DishId, quantity: Annotated[int, Field(ge=0, le=50, description="0 removes the dish")]
     ) -> CartOut:
         """Set the exact quantity of a dish already in the cart ("make it two"), or remove it with 0."""
-        return await cart.set_quantity(await _user(), dish_id, quantity)
+        return await cart.set_quantity(_user(), dish_id, quantity)
 
     @server.tool(title="View the cart", annotations=READ)
     @_guarded
     async def view_cart() -> CartOut:
         """The user's cart with the full bill, delivery time and safety checks."""
-        return await cart.view(await _user())
+        return await cart.view(_user())
 
     @server.tool(title="Preview the order", annotations=WRITE)
     @_guarded
@@ -200,7 +192,7 @@ def build_server() -> MCPServer:
 
         Show the user the items, total and address, then wait for their yes. Any cart change voids the id.
         """
-        return await orders.preview(await _user())
+        return await orders.preview(_user())
 
     @server.tool(title="Place the order", annotations=FINAL)
     @_guarded
@@ -214,7 +206,7 @@ def build_server() -> MCPServer:
 
         Above ₹2,000 the first call is always refused so the user can be asked again.
         """
-        return await orders.place(await _user(), confirmation_id, confirm_high_value)
+        return await orders.place(_user(), confirmation_id, confirm_high_value)
 
     @server.tool(title="Track an order", annotations=READ)
     @_guarded
@@ -222,18 +214,18 @@ def build_server() -> MCPServer:
         order_id: Annotated[str | None, Field(description="Leave out for the latest order")] = None,
     ) -> OrderOut:
         """Current status and timeline of one of the user's orders."""
-        return await orders.track(await _user(), order_id)
+        return await orders.track(_user(), order_id)
 
     @server.tool(title="Cancel an order", annotations=FINAL)
     @_guarded
     async def cancel_order(order_id: str) -> OrderOut:
         """Cancel an order. Possible only while it is PLACED or ACCEPTED."""
-        return await orders.cancel(await _user(), order_id)
+        return await orders.cancel(_user(), order_id)
 
     @server.tool(title="Get the user's usual dishes", annotations=READ)
     @_guarded
     async def get_usuals() -> UsualsResult:
         """Dishes this user orders most, for requests like "my usual". Re-checked against today's profile."""
-        return await orders.usuals(await _user())
+        return await orders.usuals(_user())
 
     return server

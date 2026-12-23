@@ -125,6 +125,12 @@ class Turn:
             self._remember("user", message)
             yield self._say("Your cart is empty, so I'm not sure what to change. What would you like to eat?")
             return
+        if first_message and rules.gives_nothing_to_go_on(message):
+            self._remember("user", message)
+            yield self._say(
+                "Happy to help! What are you in the mood for: a cuisine, a dish, or something spicy or light?"
+            )
+            return
         async for event in self._think(message):
             yield event
 

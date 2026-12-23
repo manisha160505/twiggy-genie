@@ -1,5 +1,7 @@
 """Cart edits. A cart holds one restaurant's dishes and belongs to one user."""
 
+import asyncio
+
 from app.config.constants import HIGH_VALUE_LIMIT, MAX_QUANTITY
 from app.core.exceptions import DomainError, not_found
 from app.core.pricing import bill, travel_minutes
@@ -68,7 +70,7 @@ async def add(
         else:
             cart["items"].append({"dish_id": dish["_id"], "quantity": quantity})
         if await carts.save(cart):
-            return await view(user)
+            return await render(user, cart)
     raise DomainError("CART_BUSY", "The cart is being changed elsewhere. Try again.")
 
 
@@ -88,7 +90,7 @@ async def set_quantity(user: dict, dish_id: str, quantity: int) -> CartOut:
         if not cart["items"]:
             cart["restaurant_id"] = None
         if await carts.save(cart):
-            return await view(user)
+            return await render(user, cart)
     raise DomainError("CART_BUSY", "The cart is being changed elsewhere. Try again.")
 
 
@@ -108,7 +110,7 @@ async def load_group_items(user: dict, restaurant_id: str, items: list[dict]) ->
         new = {**carts.empty(user["_id"]), "version": cart["version"]}
         new |= {"restaurant_id": restaurant_id, "items": items}
         if await carts.save(new):
-            return await view(user)
+            return await render(user, new)
     raise DomainError("CART_BUSY", "The cart is being changed elsewhere. Try again.")
 
 
@@ -121,8 +123,9 @@ async def render(user: dict, cart: dict) -> CartOut:
     avoiding = sorted({*p["allergens"], *cart["exclude_allergens"]})
     if not cart["items"]:
         return CartOut(max_total=cart["max_total"], avoiding=avoiding)
-    dishes = await catalog.dishes([i["dish_id"] for i in cart["items"]])
-    restaurant = await catalog.restaurant(cart["restaurant_id"])
+    dishes, restaurant = await asyncio.gather(
+        catalog.dishes([i["dish_id"] for i in cart["items"]]), catalog.restaurant(cart["restaurant_id"])
+    )
     km = distance_to(user, restaurant)
     lines, problems, slowest = [], [], 0
     for item in cart["items"]:

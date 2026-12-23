@@ -35,7 +35,7 @@ A prompt can be argued with. A database row can't. `preview_order` stores a conf
 
 ## How Genie decides to ask or act
 
-1. **Code first.** A plain yes or no to a preview, and "make it two" with nothing to refer to, never reach the model.
+1. **Code first.** A plain yes or no to a preview, and "make it two" with nothing to refer to, and openers with nothing to search on ("something nice"), never reach the model.
 2. **Then the prompt's test:** act if the message gives anything to search on, such as a dish, cuisine, taste, price or time. Ask one question if it gives nothing.
 3. **Impossible requests.** When a search finds nothing, the server drops filters one at a time to find the real reason, and returns it with safe alternatives. 16 of the 40 sample intents can't be met as worded, and this stops the model from guessing or searching in circles.
 4. **Always preview.** If the model changes the cart and forgets to preview, code does it.
