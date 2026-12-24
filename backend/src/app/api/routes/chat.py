@@ -72,7 +72,9 @@ async def checkout(user: CurrentUser, conversation_id: str, data: CheckoutIn) ->
         shown, old = next(
             (m, c) for m in reversed(convo["messages"]) for c in m.get("cards", []) if c["kind"] == "preview"
         )
-        shown["text"] = shown["text"].replace(bill_line(old["data"]), bill_line(card))
+        before = bill_line(old["data"]) if "payment_method" in old["data"] else ""  # Bills from before checkout existed
+        now = bill_line(card)
+        shown["text"] = shown["text"].replace(before, now) if before and before in shown["text"] else now
         old["data"] = card
     finally:
         await conversations.save(convo)

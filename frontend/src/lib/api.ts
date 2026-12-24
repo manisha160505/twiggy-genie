@@ -10,7 +10,8 @@ export class ApiError extends Error {
 
 async function toError(response: Response): Promise<ApiError> {
   const body = await response.json().catch(() => null);
-  const detail = Array.isArray(body?.detail) ? body.detail[0]?.msg : undefined;
+  const wrong = Array.isArray(body?.detail) ? body.detail[0] : undefined;
+  const detail = wrong && `Check the ${String(wrong.loc?.at(-1) ?? "form").replaceAll("_", " ")}: ${wrong.msg}`;
   return new ApiError(
     body?.code ?? "ERROR",
     body?.message ?? detail ?? "Twiggy didn't respond. Check your connection and try again.",

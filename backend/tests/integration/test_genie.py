@@ -299,3 +299,15 @@ async def test_checkout_changes_void_the_old_confirmation(user):
     events, _ = await say(member, convo, Script(), "yes")
     order = next(e["data"] for e in events if e["type"] == "card")
     assert order["delivery_address"].startswith("12, 5th Cross") and order["payment_method"] == "UPI on delivery"
+
+
+async def test_checkout_works_on_a_bill_saved_before_payment_existed(user):
+    convo = new_conversation(user["_id"])
+    await say(user, convo, Script(ADD, ["Picked a dosa."]), "a masala dosa")
+    bill = next(c for c in convo["messages"][-1]["cards"] if c["kind"] == "preview")
+    del bill["data"]["payment_method"]
+    convo["messages"][-1]["text"] = "An older sentence, to City centre."
+    await conversations.save(convo)
+    change = CheckoutIn(area="City centre", address_line="761-A,", payment="Cash on delivery")
+    made = await checkout(user, convo["_id"], change)
+    assert made["preview"]["delivery_address"].startswith("761-A, City") and "to 761-A, City" in made["text"]

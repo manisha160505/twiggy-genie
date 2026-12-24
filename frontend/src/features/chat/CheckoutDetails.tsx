@@ -3,12 +3,14 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useSession } from "@/features/auth/UserProvider";
 import { api, messageOf } from "@/lib/api";
-import { PAYMENTS, type Checkout, type Preview } from "@/lib/types";
+import { PAYMENTS, type Checkout, type Payment, type Preview } from "@/lib/types";
 
 /** Where the order goes and how it is paid. Saving asks the server for a new bill, so a yes always matches what is shown. */
 export function CheckoutDetails({ preview, onSave }: { preview: Preview; onSave?: (change: Checkout) => Promise<void> }) {
   const { user } = useSession();
   const profile = user?.profile;
+  const [chosen, setChosen] = useState<Payment | null>(null); // Picked in the form, not saved yet
+  const payment = chosen ?? preview.payment_method ?? profile?.payment ?? PAYMENTS[0]; // Older bills were saved without one
   const needsStreet = !!onSave && !profile?.address_line;
   const [editing, setEditing] = useState(false);
   const [areas, setAreas] = useState<string[]>([]);
@@ -28,6 +30,7 @@ export function CheckoutDetails({ preview, onSave }: { preview: Preview; onSave?
     try {
       await onSave(change);
       setEditing(false);
+      setChosen(null);
     } catch (e) {
       setError(messageOf(e));
     } finally {
@@ -37,15 +40,28 @@ export function CheckoutDetails({ preview, onSave }: { preview: Preview; onSave?
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
-    save({ address_line: String(form.get("address_line")).trim(), area: String(form.get("area")), payment: preview.payment_method });
+    save({ address_line: String(form.get("address_line")).trim(), area: String(form.get("area")), payment });
   }
 
   if (!onSave || !profile)
     return (
       <p className="mt-3 text-soft">
-        Delivering to {preview.delivery_address}. {preview.payment_method}.
+        Delivering to {preview.delivery_address}. {payment}.
       </p>
     );
+  const payAt = (onPick: (p: Payment) => void) => (
+    <fieldset disabled={busy}>
+      <legend className="mb-1.5 font-semibold">Pay at the door</legend>
+      <div className="flex flex-wrap gap-2">
+        {PAYMENTS.map((p) => (
+          <label key={p} className="chip">
+            <input type="radio" name="payment" className="sr-only" checked={payment === p} onChange={() => onPick(p)} />
+            {p.split(" ")[0]}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
   return (
     <div className="mt-3 space-y-3 border-t border-dashed border-line pt-3">
       {open ? (
@@ -62,13 +78,14 @@ export function CheckoutDetails({ preview, onSave }: { preview: Preview; onSave?
               ))}
             </select>
           </label>
+          {payAt(setChosen)}
           <div className="flex flex-wrap gap-2">
             <button className="btn-main" disabled={busy}>
-              Deliver here
+              Save and continue
             </button>
             {!needsStreet && (
-              <button type="button" className="btn-quiet" disabled={busy} onClick={() => setEditing(false)}>
-                Keep the old address
+              <button type="button" className="btn-quiet" disabled={busy} onClick={() => (setEditing(false), setChosen(null))}>
+                Keep as it was
               </button>
             )}
           </div>
@@ -84,25 +101,7 @@ export function CheckoutDetails({ preview, onSave }: { preview: Preview; onSave?
           </button>
         </div>
       )}
-      {!needsStreet && (
-        <fieldset disabled={busy}>
-          <legend className="mb-1.5 font-semibold">Pay at the door</legend>
-          <div className="flex flex-wrap gap-2">
-            {PAYMENTS.map((p) => (
-              <label key={p} className="chip">
-                <input
-                  type="radio"
-                  name="payment"
-                  className="sr-only"
-                  checked={preview.payment_method === p}
-                  onChange={() => save({ address_line: profile.address_line, area: profile.area, payment: p })}
-                />
-                {p.split(" ")[0]}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-      )}
+      {!open && payAt((p) => save({ address_line: profile.address_line, area: profile.area, payment: p }))}
       {error && (
         <p role="alert" className="text-chilli">
           {error}

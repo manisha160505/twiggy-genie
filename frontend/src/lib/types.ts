@@ -54,7 +54,7 @@ export interface Cart {
 export interface Preview {
   cart: Cart;
   delivery_address: string;
-  payment_method: Payment;
+  payment_method?: Payment;
   warnings: string[];
 }
 export type OrderStatus = "PLACED" | "ACCEPTED" | "PREPARING" | "OUT_FOR_DELIVERY" | "DELIVERED" | "CANCELLED";
