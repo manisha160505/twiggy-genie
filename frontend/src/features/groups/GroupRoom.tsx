@@ -1,9 +1,8 @@
 "use client";
 
-import { Minus, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { DietMark } from "@/components/DietMark";
+import { DishMenu } from "@/components/DishMenu";
 import { FoodPhoto } from "@/components/FoodPhoto";
 import { Wordmark } from "@/components/Wordmark";
 import { AllergenPicker, DietPicker } from "@/features/auth/ProfileFields";
@@ -124,40 +123,11 @@ export function GroupRoom({ code }: { code: string }) {
           {group.status === "closed" ? (
             <p className="mt-6 text-lg">The host has closed this group order. Picks can no longer change.</p>
           ) : (
-            <div className="mt-6 grid items-start gap-6 md:grid-cols-[1fr_320px]">
+            <div className="mt-6 grid items-start gap-6 grid-cols-[minmax(0,1fr)] md:grid-cols-[minmax(0,1fr)_320px]">
               {!member ? (
                 <Join code={code} onJoin={setMember} />
               ) : (
-                <ul className="divide-y divide-line rounded-lg bg-paper">
-                  {menu.map((d) => {
-                    const n = mine[d.dish_id] ?? 0;
-                    return (
-                      <li key={d.dish_id} className="flex items-center gap-3 px-4 py-3">
-                        <FoodPhoto url={d.image_url} className={`size-16 ${d.safe_for_you ? "" : "opacity-50"}`} />
-                        <DietMark type={d.veg_type} />
-                        <div className="min-w-0 flex-1">
-                          <p className={`font-medium ${d.safe_for_you ? "" : "text-soft"}`}>{d.name}</p>
-                          <p className={d.safe_for_you ? "text-soft" : "text-chilli"}>{d.safe_for_you ? rupees(d.price) : d.unsafe_reason}</p>
-                        </div>
-                        {d.safe_for_you && (
-                          <div className="flex items-center gap-2">
-                            {n > 0 && (
-                              <>
-                                <button className="btn-quiet px-3" aria-label={`One less ${d.name}`} onClick={() => pick(d, n - 1)}>
-                                  <Minus className="size-4" />
-                                </button>
-                                <span className="rupee w-4 text-center">{n}</span>
-                              </>
-                            )}
-                            <button className="btn-quiet px-3" aria-label={`Add ${d.name}`} disabled={n >= 10} onClick={() => pick(d, n + 1)}>
-                              <Plus className="size-4" />
-                            </button>
-                          </div>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
+                <DishMenu dishes={menu} quantityOf={(d) => mine[d.dish_id] ?? 0} onChange={pick} canOrder busy={false} max={10} />
               )}
               <section aria-label="Everyone's picks" className="bill px-5 pt-4 pb-7">
                 <h2 className="font-display text-lg font-bold">Everyone&apos;s picks</h2>

@@ -13,7 +13,7 @@ const START: Profile = { diet: "veg", allergens: [], budget: 500, city: "Bengalu
 
 export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const joining = mode === "signup";
-  const { user, setUser } = useSession();
+  const { user, waking, setUser } = useSession();
   const router = useRouter();
   const [profile, setProfile] = useState(START);
   const [error, setError] = useState("");
@@ -52,6 +52,11 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       </section>
       <form onSubmit={submit} className="space-y-5 rounded-lg bg-paper p-6 sm:p-8">
         <h2 className="font-display text-2xl font-bold">{joining ? "Create your account" : "Log in"}</h2>
+        {waking && (
+          <p role="status" className="rounded-md bg-leaf-tint px-3 py-2">
+            Waking up the kitchen. This can take up to a minute, and you can fill this in meanwhile.
+          </p>
+        )}
         {joining && (
           <label className="block font-semibold">
             Name

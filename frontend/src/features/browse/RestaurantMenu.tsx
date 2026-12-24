@@ -1,16 +1,14 @@
 "use client";
 
-import { ArrowLeft, Minus, Plus } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { DietMark } from "@/components/DietMark";
+import { DishMenu } from "@/components/DishMenu";
 import { FoodPhoto } from "@/components/FoodPhoto";
 import { CartPanel, useCart } from "@/features/cart/CartPanel";
 import { ApiError, api, messageOf, rupees } from "@/lib/api";
 import type { Dish, Restaurant } from "@/lib/types";
-
-const SPICE = ["not spicy", "mild", "mild", "medium spicy", "spicy", "very spicy"];
 
 export function RestaurantMenu({ id }: { id: string }) {
   const router = useRouter();
@@ -46,6 +44,7 @@ export function RestaurantMenu({ id }: { id: string }) {
 
   const place = menu?.restaurant;
   const dishes = menu?.dishes.filter((d) => d.safe_for_you || !onlySuitable);
+  const inCart = (d: Dish) => cart.cart?.items.find((i) => i.dish_id === d.dish_id && !i.for_person)?.quantity ?? 0;
   const count = cart.cart?.items.reduce((n, i) => n + i.quantity, 0) ?? 0;
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
@@ -95,56 +94,15 @@ export function RestaurantMenu({ id }: { id: string }) {
               Only dishes that suit me
             </label>
             {dishes?.length === 0 && <p className="text-soft">Nothing on this menu suits your diet and allergies.</p>}
-            <ul className="divide-y divide-line rounded-lg bg-paper">
-              {dishes?.map((d) => {
-                const line = cart.cart?.items.find((i) => i.dish_id === d.dish_id && !i.for_person);
-                return (
-                  <li key={d.dish_id} className="flex items-center gap-3 px-4 py-3 max-[400px]:flex-wrap">
-                    <FoodPhoto url={d.image_url} className={`size-20 ${d.safe_for_you ? "" : "opacity-50"}`} />
-                    <div className="min-w-0 flex-1">
-                      <p className={`flex items-start gap-1.5 leading-snug font-semibold ${d.safe_for_you ? "" : "text-soft"}`}>
-                        <span className="pt-0.5">
-                          <DietMark type={d.veg_type} />
-                        </span>
-                        {d.name}
-                      </p>
-                      <p>
-                        <span className="rupee font-semibold">{rupees(d.price)}</span>
-                        <span className="text-soft">
-                          , {SPICE[d.spice_level]}, rated {d.rating}
-                        </span>
-                      </p>
-                      {d.safe_for_you ? (
-                        d.allergens.length > 0 && <p className="text-sm text-soft">Contains {d.allergens.join(", ").replaceAll("_", " ")}</p>
-                      ) : (
-                        <p className="text-sm text-chilli">{d.unsafe_reason}</p>
-                      )}
-                    </div>
-                    {d.safe_for_you && place?.is_open && (
-                      <div className={`flex shrink-0 items-center gap-2 ${line ? "max-[400px]:w-full max-[400px]:justify-end" : ""}`}>
-                        {line ? (
-                          <>
-                            <button className="btn-quiet px-3" aria-label={`One less ${d.name}`} disabled={busy} onClick={() => change(d, line.quantity - 1)}>
-                              <Minus className="size-4" />
-                            </button>
-                            <span className="rupee w-5 text-center" aria-live="polite">
-                              {line.quantity}
-                            </span>
-                            <button className="btn-quiet px-3" aria-label={`One more ${d.name}`} disabled={busy} onClick={() => change(d, line.quantity + 1)}>
-                              <Plus className="size-4" />
-                            </button>
-                          </>
-                        ) : (
-                          <button className="btn-quiet" disabled={busy} onClick={() => add(d)}>
-                            Add<span className="sr-only"> {d.name}</span>
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+            {dishes && dishes.length > 0 && (
+              <DishMenu
+                dishes={dishes}
+                quantityOf={inCart}
+                onChange={(d, n) => (inCart(d) ? change(d, n) : add(d))}
+                canOrder={menu.restaurant.is_open}
+                busy={busy}
+              />
+            )}
           </section>
           <aside className="hidden lg:sticky lg:top-4 lg:block">
             <CartPanel state={cart} busy={busy} onCheckout={() => router.push("/")} checkoutLabel="Continue to Genie to order" />

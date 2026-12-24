@@ -18,7 +18,7 @@ const LINKS = [
 
 export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
-  const { user, offline, logOut } = useSession();
+  const { user, waking, offline, logOut } = useSession();
   if (offline)
     return (
       <main className="grid min-h-dvh place-content-center gap-4 p-6 text-center">
@@ -26,6 +26,14 @@ export function Shell({ children }: { children: ReactNode }) {
         <button className="btn-main" onClick={() => location.reload()}>
           Try again
         </button>
+      </main>
+    );
+  if (waking)
+    return (
+      <main className="grid min-h-dvh place-content-center justify-items-center gap-3 p-6 text-center" role="status">
+        <Wordmark />
+        <p className="text-lg font-semibold">Waking up the kitchen</p>
+        <p className="max-w-sm text-soft">This can take up to a minute after a quiet spell. The page will open by itself.</p>
       </main>
     );
   if (!user) return <p className="p-6 text-soft">Loading…</p>;
