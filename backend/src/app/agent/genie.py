@@ -6,6 +6,7 @@ and only when the user's own message is a plain yes to the preview they were jus
 
 import json
 import logging
+import re
 import time
 from collections.abc import AsyncIterator
 from datetime import timedelta
@@ -205,7 +206,7 @@ class Turn:
             )
         else:
             self.convo["pending"] = None
-            reason = result["error"].split(":", 1)[-1].strip()
+            reason = _for_user(result["code"], result["error"])
             yield self._say(f"I couldn't place that order. {reason} Want me to prepare it again?")
 
     # ---- Everything else: the model, on the MCP tools ----
@@ -505,13 +506,16 @@ def _root_cause(e: BaseException) -> BaseException:
     return e
 
 
+_TO_THE_AI = re.compile(r"\s*(?:Ask the user|Call \w+_\w+)\b.*$", re.S)
+
+
 def _for_user(code: str, error: str) -> str:
     """Tool errors also tell the AI what to do next. People only need the first half."""
     reason = error.split(":", 1)[-1].strip()
     if code == "DIFFERENT_RESTAURANT":
         held = reason.split(", and an order")[0].replace("The cart holds", "Your cart has")
         return f"{held}. One order can only come from one restaurant."
-    return reason
+    return _TO_THE_AI.sub("", reason)
 
 
 def _summarise(name: str, data: dict) -> str:
