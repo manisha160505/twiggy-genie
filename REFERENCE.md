@@ -54,10 +54,11 @@ Interactive docs with full schemas are at `/docs`. Every route needs a login, ei
 
 | Route | Purpose |
 |---|---|
-| `POST /api/eval/token` | Open. A test user and MCP token from a diet, allergens, city and budget |
+| `POST /api/eval/token` | Open. A test user and MCP token from a diet, allergens, city and budget. The body is optional |
 | `POST /api/auth/signup`, `/login`, `/logout` | Open. Session cookie |
 | `GET /api/auth/me`, `PUT /api/profile`, `GET /api/profile/options` | Profile |
 | `POST /api/auth/mcp-token`, `/api/auth/revoke-tokens` | Create a token for another assistant, or cancel all of them |
+| `GET /api/browse` | Every restaurant in the user's city, including closed ones |
 | `GET /api/restaurants`, `/api/restaurants/{id}/menu` | Search and menus |
 | `GET`, `DELETE /api/cart`, `POST /api/cart/items`, `PATCH /api/cart/items/{dish_id}` | Cart |
 | `POST /api/orders/preview`, `POST /api/orders` | Preview, then place with the confirmation id |

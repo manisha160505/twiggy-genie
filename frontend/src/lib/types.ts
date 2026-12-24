@@ -66,6 +66,7 @@ export interface Dish {
   price: number;
   veg_type: "veg" | "egg" | "nonveg";
   spice_level: number;
+  allergens: string[];
   rating: number;
   safe_for_you: boolean;
   unsafe_reason: string | null;
@@ -84,6 +85,11 @@ export interface Restaurant {
   is_open: boolean;
   travel_minutes: number;
   image_url?: string | null;
+}
+export interface RestaurantCard extends Restaurant {
+  open_hours: string;
+  dish_count: number;
+  suitable_count: number;
 }
 export interface ToolCall {
   id: string;

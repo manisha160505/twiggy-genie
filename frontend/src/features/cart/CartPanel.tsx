@@ -29,7 +29,7 @@ export function useCart() {
 
 const step = "grid size-9 place-items-center rounded-md border border-line hover:border-leaf hover:text-leaf";
 
-export function CartPanel({ state, busy, onCheckout }: { state: ReturnType<typeof useCart>; busy: boolean; onCheckout: () => void }) {
+export function CartPanel({ state, busy, onCheckout, checkoutLabel = "Review and order" }: { state: ReturnType<typeof useCart>; busy: boolean; onCheckout: () => void; checkoutLabel?: string }) {
   const { cart, error, setQuantity, clear } = state;
   return (
     <section aria-label="Your cart" className="space-y-3">
@@ -68,13 +68,13 @@ export function CartPanel({ state, busy, onCheckout }: { state: ReturnType<typeo
           }
           footer={
             <button className="btn-quiet mt-4 w-full" disabled={busy} onClick={onCheckout}>
-              Review and order
+              {checkoutLabel}
             </button>
           }
         />
       ) : (
         <p className="rounded-lg border border-dashed border-line px-5 py-8 text-soft">
-          Nothing here yet. Ask Genie for a dish and the bill will build up here, with its safety checks.
+          Nothing here yet. Ask Genie for a dish, or add one from a menu. The bill builds up here, with its safety checks.
         </p>
       )}
     </section>

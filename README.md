@@ -6,6 +6,7 @@ Order food by saying what you want, in Twiggy's own chat or in any assistant tha
 - **Food cards** with photos when Genie suggests dishes or alternatives
 - **MCP server** at `/mcp`, used by Genie and outside assistants alike
 - **Attack Lab**, ten real attacks you can run against the live server, with a report to download
+- **Browse** every restaurant in your city, with full menus checked against your diet and allergies
 - **Group orders**, where each friend's picks are checked against their own diet and allergies, with an optional limit per person
 - Hinglish, voice in and out, suggestions by time of day, and "my usual"
 

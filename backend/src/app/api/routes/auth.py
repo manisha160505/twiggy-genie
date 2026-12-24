@@ -68,6 +68,6 @@ async def revoke_tokens(user: CurrentUser, response: Response) -> None:
 
 
 @router.post("/eval/token", tags=["evaluation"])
-async def eval_token(data: EvalProfileIn) -> TokenOut:
-    _, token = await auth.create_test_user(data)
+async def eval_token(data: EvalProfileIn | None = None) -> TokenOut:
+    _, token = await auth.create_test_user(data or EvalProfileIn())
     return TokenOut(token=token)

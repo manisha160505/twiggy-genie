@@ -41,6 +41,11 @@ class RestaurantOut(BaseModel):
     image_url: str | None = Field(default=None, description="Photo typical of the cuisine, not of this place")
 
 
+class RestaurantCard(RestaurantOut):
+    dish_count: int
+    suitable_count: int = Field(description="Dishes that pass this user's diet and allergens")
+
+
 class RestaurantHit(RestaurantOut):
     matching_dishes: list[DishHit]
 

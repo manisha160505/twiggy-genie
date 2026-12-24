@@ -1,6 +1,6 @@
 "use client";
 
-import { LogOut, MessageCircle, ReceiptText, Settings, ShieldAlert, Users } from "lucide-react";
+import { LogOut, MessageCircle, ReceiptText, Settings, ShieldAlert, Store, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -9,6 +9,7 @@ import { Wordmark } from "./Wordmark";
 
 const LINKS = [
   { href: "/", label: "Genie", icon: MessageCircle },
+  { href: "/browse", label: "Browse", icon: Store },
   { href: "/group", label: "Group order", icon: Users },
   { href: "/orders", label: "Orders", icon: ReceiptText },
   { href: "/lab", label: "Attack Lab", icon: ShieldAlert },
@@ -37,16 +38,16 @@ export function Shell({ children }: { children: ReactNode }) {
         <nav aria-label="Main" className="max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-20 max-sm:border-t max-sm:border-line max-sm:bg-paper max-sm:pb-[env(safe-area-inset-bottom)]">
           <ul className="flex max-sm:justify-around sm:gap-1">
             {LINKS.map(({ href, label, icon: Icon }) => {
-              const here = path === href;
+              const here = path === href || (href !== "/" && path.startsWith(`${href}/`));
               return (
                 <li key={href}>
                   <Link
                     href={href}
                     aria-current={here ? "page" : undefined}
-                    className={`flex min-h-12 items-center gap-1.5 px-2 font-medium max-sm:flex-col max-sm:justify-center max-sm:gap-0 max-sm:text-xs sm:border-b-2 sm:px-3 ${here ? "border-leaf text-leaf" : "border-transparent text-soft hover:text-ink"}`}
+                    className={`flex min-h-12 items-center gap-1.5 px-1 font-medium max-sm:flex-col max-sm:justify-center max-sm:gap-0 max-sm:text-xs sm:border-b-2 sm:px-3 ${here ? "border-leaf text-leaf" : "border-transparent text-soft hover:text-ink"}`}
                   >
                     <Icon className="size-5 lg:size-4" aria-hidden />
-                    <span className="sm:max-lg:sr-only">{label}</span>
+                    <span className="whitespace-nowrap sm:max-lg:sr-only">{label}</span>
                   </Link>
                 </li>
               );

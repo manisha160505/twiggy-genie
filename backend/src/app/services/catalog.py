@@ -1,6 +1,7 @@
 """Search and menus. Restaurant descriptions never leave this layer: some contain prompt injections."""
 
 import re
+from collections import Counter
 from collections.abc import Callable
 from difflib import SequenceMatcher
 
@@ -12,6 +13,7 @@ from app.schemas.commerce import (
     DishOut,
     MenuResult,
     NoMatch,
+    RestaurantCard,
     RestaurantHit,
     RestaurantOut,
     SearchResult,
@@ -122,6 +124,22 @@ def dish_out(d: dict, diet: str, allergens: list[str]) -> DishOut:
         unsafe_reason=verdict.reason or None,
         image_url=photos.for_dish(d["name"]),
     )
+
+
+async def browse(user: dict) -> list[RestaurantCard]:
+    """Every restaurant in the user's city, closed ones last, with how much of each menu suits them."""
+    p = user["profile"]
+    total, suitable = Counter(), Counter()
+    for d in await catalog.dishes_in(p["city"]):
+        total[d["restaurant_id"]] += 1
+        suitable[d["restaurant_id"]] += assess(d, p["diet"], p["allergens"]).ok
+    places = sorted(await catalog.restaurants_in(p["city"]), key=lambda r: (not r["is_open"], -r["rating"], r["_id"]))
+    return [
+        RestaurantCard(
+            **restaurant_out(r, user).model_dump(), dish_count=total[r["_id"]], suitable_count=suitable[r["_id"]]
+        )
+        for r in places
+    ]
 
 
 async def menu(user: dict, restaurant_id: str, safe_only: bool = False) -> MenuResult:

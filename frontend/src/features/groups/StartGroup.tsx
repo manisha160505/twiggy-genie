@@ -17,7 +17,7 @@ export function StartGroup() {
 
   const search = useCallback(async (text: string) => {
     try {
-      const found = await api<{ restaurants: Restaurant[] }>(`/restaurants?limit=12&query=${encodeURIComponent(text)}`);
+      const found = await api<{ restaurants: Restaurant[] }>(`/restaurants?limit=20&query=${encodeURIComponent(text)}`);
       setPlaces(found.restaurants);
       setError("");
     } catch (e) {
@@ -60,7 +60,12 @@ export function StartGroup() {
       </label>
       {error && <p role="alert" className="mt-3 text-chilli">{error}</p>}
       {places?.length === 0 && <p className="mt-4 text-soft">No open restaurant matches that. Try another dish.</p>}
-      <ul className="mt-4 divide-y divide-line rounded-lg bg-paper">
+      {!!places?.length && (
+        <p className="mt-4 text-soft">
+          {places.length} open {places.length === 1 ? "restaurant" : "restaurants"}
+        </p>
+      )}
+      <ul className="mt-2 divide-y divide-line rounded-lg bg-paper">
         {places?.map((r) => (
           <li key={r.restaurant_id} className="flex items-center justify-between gap-3 px-5 py-3">
             <FoodPhoto url={r.image_url} className="size-16" />

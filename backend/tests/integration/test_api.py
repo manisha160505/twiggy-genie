@@ -44,6 +44,24 @@ def test_eval_token_accepts_every_diet(client, diet):
     assert me["profile"]["diet"] == diet and me["profile"]["city"] == "Mumbai"
 
 
+def test_eval_token_works_with_no_body(client):
+    token = client.post("/api/eval/token").json()["token"]
+    me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"}).json()
+    assert me["profile"]["city"] == "Bengaluru" and me["profile"]["diet"] == "nonveg"
+
+
+def test_browse_lists_the_whole_city(client):
+    assert client.get("/api/browse").status_code == 401
+    sign_up(client, "browse@example.com", diet="veg", allergens=["peanut"], city="Pune")
+    places = client.get("/api/browse").json()
+    assert len(places) == 20 and {p["city"] for p in places} == {"Pune"}
+    # Closed places are listed, after the open ones.
+    assert [p["is_open"] for p in places] == sorted((p["is_open"] for p in places), reverse=True)
+    dishes = client.get(f"/api/restaurants/{places[0]['restaurant_id']}/menu").json()["dishes"]
+    assert places[0]["dish_count"] == len(dishes)
+    assert places[0]["suitable_count"] == sum(d["safe_for_you"] for d in dishes) < len(dishes)
+
+
 def test_group_order_checks_each_person(client):
     sign_up(client, "host@example.com", diet="nonveg", city="Bengaluru")
     made = client.post("/api/groups", json={"restaurant_id": "R001"}).json()

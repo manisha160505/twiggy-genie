@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from app.api.dependencies import CurrentUser
 from app.api.sse import sse
 from app.repositories import audit
-from app.schemas.commerce import CartOut, MenuResult, OrderOut, PreviewOut, SearchResult
+from app.schemas.commerce import CartOut, MenuResult, OrderOut, PreviewOut, RestaurantCard, SearchResult
 from app.services import cart, catalog, orders, suggestions
 
 router = APIRouter(tags=["commerce"])
@@ -54,6 +54,11 @@ async def search(
         sort=sort,
         limit=limit,
     )
+
+
+@router.get("/browse")
+async def browse(user: CurrentUser) -> list[RestaurantCard]:
+    return await catalog.browse(user)
 
 
 @router.get("/restaurants/{restaurant_id}/menu")
