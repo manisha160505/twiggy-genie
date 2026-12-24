@@ -49,6 +49,7 @@ def new_conversation(user_id: str) -> dict:
         "exclude_allergens": [],
         "max_total": None,  # Zero once the user drops a cap they had set
         "no_onion_garlic": None,
+        "asked_to_replace": False,  # Genie's last reply asked whether to replace the cart
         "pending": None,  # {"confirmation_id", "total", "asked_twice"}
     }
 
@@ -66,6 +67,7 @@ class Turn:
     def __init__(self, user: dict, convo: dict, model: Model):
         self.user, self.convo, self.model = user, convo, model
         self.said = ""
+        self.may_replace = False  # Whether this message lets the model discard another restaurant's food
         self.trace: list[dict] = []
         self.cards: list[dict] = []
         self.tokens_in = self.tokens_out = 0
@@ -132,6 +134,10 @@ class Turn:
                 "Happy to help! What are you in the mood for: a cuisine, a dish, or something spicy or light?"
             )
             return
+        starts_empty = cart is not None and not cart.get("items")
+        asked = self.convo.get("asked_to_replace") and not rules.is_no(message)
+        self.convo["asked_to_replace"] = False
+        self.may_replace = bool(starts_empty or asked or rules.drops_old_food(message))
         async for event in self._think(message):
             yield event
 
@@ -200,6 +206,8 @@ class Turn:
         portions = 1  # How many the latest search priced
         dead_end: dict | None = None  # The latest search that found nothing, and why
         heard = ""  # What the model said in its latest round
+        wanted = ""  # The dish that clash is about
+        clash = ""  # Set when a dish would push out food the user hasn't agreed to lose
 
         for _ in range(MAX_ROUNDS):
             reply, heard = ModelTurn(), ""
@@ -230,6 +238,8 @@ class Turn:
                     result = {"error": "NOT_AVAILABLE: Genie can't use that tool.", "code": "NOT_AVAILABLE"}
                 elif len(self.trace) >= MAX_TOOL_CALLS:
                     result = {"error": "TOO_MANY_CALLS: Answer with what you have.", "code": "TOO_MANY_CALLS"}
+                elif clash and call.name in {*CART_EDITS, "preview_order"}:  # Nor may it empty the cart line by line
+                    result = {"error": clash, "code": "DIFFERENT_RESTAURANT"}
                 else:
                     async for event in self._call(
                         call.name, self._limits_for(call.name, dict(call.args or {})), result
@@ -244,6 +254,8 @@ class Turn:
                         cart_dirty, preview, refusal = True, None, ""
                     elif call.name == "preview_order":
                         cart_dirty, preview, refusal = False, result["data"], ""
+                elif result["code"] == "DIFFERENT_RESTAURANT" and not self.may_replace:
+                    clash, wanted = result["error"], _found(last_search, (call.args or {}).get("dish_id"))
                 elif call.name == "preview_order":
                     stuck = refusal == result["error"]
                     preview, refusal = None, result["error"]
@@ -258,6 +270,13 @@ class Turn:
                 break
         else:
             yield self._say(_out_of_steps(dead_end))
+
+        if clash and not cart_dirty:
+            preview = None  # A bill here would make "yes" mean two things
+            self.convo["asked_to_replace"] = True
+            if "?" not in heard:
+                held = clash.split(":", 1)[-1].split(", and an order")[0].strip()
+                yield self._say(f"\n\n{wanted}{held}. Should I replace it?")
 
         # A changed cart is always previewed, whether or not the model remembered to.
         if cart_dirty and not refusal:
@@ -295,6 +314,8 @@ class Turn:
 
     def _limits_for(self, tool: str, args: dict) -> dict:
         """Limits the user stated are attached here, so the model can't forget or loosen them."""
+        if not self.may_replace:
+            args.pop("replace_cart", None)
         if tool not in TAKES_LIMITS:
             return args
         if avoid := sorted({*(args.get("exclude_allergens") or []), *self.convo["exclude_allergens"]}):
@@ -394,6 +415,12 @@ def _without_photos(data: Any) -> Any:
     if isinstance(data, dict):
         return {k: _without_photos(v) for k, v in data.items() if k != "image_url"}
     return [_without_photos(v) for v in data] if isinstance(data, list) else data
+
+
+def _found(search: dict | None, dish_id: str | None) -> str:
+    """ "I found Rasmalai for ₹166. ", if the latest search has that dish."""
+    hits = [d for r in (search or {}).get("restaurants", []) for d in r["matching_dishes"]]
+    return next((f"I found {d['name']} for ₹{d['price']:,}. " for d in hits if d["dish_id"] == dish_id), "")
 
 
 def _dishes_to_show(search: dict, said: str) -> list[dict]:

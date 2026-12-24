@@ -1,11 +1,15 @@
 """Genie's code-level behaviour with a scripted model, on the real MCP server."""
 
+import json
+
 import pytest
 from google.genai import types
 
 from app.agent.genie import Turn, new_conversation
+from app.config.settings import BACKEND_DIR
 from app.database import session
 from app.integrations.gemini import ModelTurn
+from app.mcp_server.client import connect
 from app.services import auth
 
 
@@ -200,3 +204,43 @@ async def test_no_food_cards_beside_a_bill(user):
     model = Script([("search_restaurants", {"query": "masala dosa"})], ADD, ["A Mysore Masala Dosa it is."])
     events, _ = await say(user, new_conversation(user["_id"]), model, "a masala dosa")
     assert shown(events) is None
+
+
+OTHER = next(d["id"] for d in json.loads((BACKEND_DIR / "data" / "dishes.json").read_text("utf-8"))
+             if d["restaurant_id"] == "R007" and "shellfish" not in d["allergens"])  # fmt: skip
+SWAP = [("add_to_cart", {"dish_id": OTHER, "replace_cart": True})]
+
+
+async def in_cart(user):
+    async with connect(auth.mcp_token(user)) as mcp:
+        return [i["dish_id"] for i in (await mcp.call_tool("view_cart", {})).structured_content["items"]]
+
+
+async def test_food_in_the_cart_is_not_replaced_without_asking(user):
+    await say(user, new_conversation(user["_id"]), Script(ADD, ["Here."]), "a masala dosa")
+    # A new chat, so the model has never seen that cart. It tries to replace it, then to empty it by hand.
+    convo = new_conversation(user["_id"])
+    empty_it = [("update_cart_item", {"dish_id": "D0001", "quantity": 0}), ("preview_order", {})]
+    model = Script(SWAP, empty_it, ["Found something."])
+    events, text = await say(user, convo, model, "something sweet under 100")
+    assert await in_cart(user) == ["D0001"]
+    assert "Mysore Masala Dosa from" in text and text.endswith("Should I replace it?")
+    assert "over the" not in text  # The old cart isn't judged by a limit meant for the new dish
+    assert not events[-1]["awaiting_yes"]
+    events, _ = await say(user, convo, Script(SWAP, ["Swapped."]), "yes, no price limit")
+    assert await in_cart(user) == [OTHER] and "place_order" not in calls(events)
+
+
+async def test_no_keeps_the_cart_after_asking(user):
+    convo = new_conversation(user["_id"])
+    await say(user, convo, Script(ADD, ["Here."]), "a masala dosa")
+    await say(user, convo, Script(SWAP, ["Replace the dosa?"]), "something sweet")
+    await say(user, convo, Script(SWAP, ["Kept it. Anything else?"]), "no")
+    assert await in_cart(user) == ["D0001"]
+
+
+async def test_dropping_the_old_food_replaces_it_straight_away(user):
+    convo = new_conversation(user["_id"])
+    await say(user, convo, Script(ADD, ["Here."]), "a masala dosa")
+    await say(user, convo, Script(SWAP, ["Swapped."]), "forget that, something sweet instead")
+    assert await in_cart(user) == [OTHER]

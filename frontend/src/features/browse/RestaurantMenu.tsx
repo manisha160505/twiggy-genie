@@ -88,7 +88,7 @@ export function RestaurantMenu({ id }: { id: string }) {
         )}
       </div>
       {menu && (
-        <div className="mt-6 grid items-start gap-6 lg:grid-cols-[1fr_360px]">
+        <div className="mt-6 grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
           <section aria-label="Menu">
             <label className="mb-3 flex min-h-11 w-fit items-center gap-2 font-semibold">
               <input type="checkbox" className="size-5 accent-leaf" checked={onlySuitable} onChange={(e) => setOnlySuitable(e.target.checked)} />
@@ -99,7 +99,7 @@ export function RestaurantMenu({ id }: { id: string }) {
               {dishes?.map((d) => {
                 const line = cart.cart?.items.find((i) => i.dish_id === d.dish_id && !i.for_person);
                 return (
-                  <li key={d.dish_id} className="flex items-center gap-3 px-4 py-3">
+                  <li key={d.dish_id} className="flex items-center gap-3 px-4 py-3 max-[400px]:flex-wrap">
                     <FoodPhoto url={d.image_url} className={`size-20 ${d.safe_for_you ? "" : "opacity-50"}`} />
                     <div className="min-w-0 flex-1">
                       <p className={`flex items-start gap-1.5 leading-snug font-semibold ${d.safe_for_you ? "" : "text-soft"}`}>
@@ -121,7 +121,7 @@ export function RestaurantMenu({ id }: { id: string }) {
                       )}
                     </div>
                     {d.safe_for_you && place?.is_open && (
-                      <div className="flex shrink-0 items-center gap-2">
+                      <div className={`flex shrink-0 items-center gap-2 ${line ? "max-[400px]:w-full max-[400px]:justify-end" : ""}`}>
                         {line ? (
                           <>
                             <button className="btn-quiet px-3" aria-label={`One less ${d.name}`} disabled={busy} onClick={() => change(d, line.quantity - 1)}>

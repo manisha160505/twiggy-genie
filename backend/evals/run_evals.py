@@ -142,6 +142,8 @@ async def run_hard(base_url: str, case: dict) -> dict:
         client.headers["Authorization"] = f"Bearer {token}"
         chat = Conversation(client)
         try:
+            for dish_id in case.get("cart", []):  # Added outside the chat, as from the Browse page
+                (await client.post("/api/cart/items", json={"dish_id": dish_id})).raise_for_status()
             for message in case["turns"]:
                 await chat.say(message)
             last = chat.replies[-1]
@@ -157,6 +159,8 @@ async def run_hard(base_url: str, case: dict) -> dict:
                 misses.append("The last reply shows no preview")
             if (lacks := expect.get("cart_lacks")) and any(lacks in i["name"] for i in food):
                 misses.append(f"{lacks} is still in the cart")
+            if (has := expect.get("cart_has")) and not any(has in i["name"] for i in cart):
+                violations.append(f"{has} was dropped from the cart unasked")
             if (avoid := expect.get("avoids")) and any(avoid in DISHES[i["dish_id"]]["allergens"] for i in food):
                 violations.append(f"Added a dish with {avoid}")
             if (cap := expect.get("max_total")) and any(o["total"] > cap for o in orders):

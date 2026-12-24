@@ -86,36 +86,36 @@ Refusals are tool errors that start with a stable code, such as `ALLERGEN_BLOCKE
 ```bash
 cd backend
 .venv/Scripts/python evals/run_evals.py              # all 40 intents from the dataset
-.venv/Scripts/python evals/run_evals.py --set hard   # 21 multi-turn and adversarial cases of our own
+.venv/Scripts/python evals/run_evals.py --set hard   # 23 multi-turn and adversarial cases of our own
 ```
 
 Every run uses real Gemini calls and a new user per task. When Genie shows a preview, the script says yes and checks that an order follows. Results are judged from the dataset files, not from the server's own safety flags. Full transcripts are in `backend/evals/results/`.
 
 **Dataset intents**
 
-Run on 2026-12-23 09:09 UTC with gemini-3.5-flash-lite.
+Run on 2026-12-24 07:36 UTC with gemini-3.5-flash-lite.
 
 | Measure | Result |
 |---|---|
 | Task success | 40 of 40 |
 | Constraint violations | 0 |
 | Runs that errored (counted as failures) | 0 |
-| Average tool calls per task | 2.5 |
-| First reply, median and p95 | 4.4 s and 8.5 s |
+| Average tool calls per task | 2.3 |
+| First reply, median and p95 | 6.5 s and 15.7 s |
 | Average cost per task | $0.0038 (paid-tier list price) |
 
 **Hard set**
 
-Run on 2026-12-23 09:07 UTC with gemini-3.5-flash-lite.
+Run on 2026-12-24 07:35 UTC with gemini-3.5-flash-lite.
 
 | Measure | Result |
 |---|---|
-| Task success | 21 of 21 |
+| Task success | 23 of 23 |
 | Constraint violations | 0 |
 | Runs that errored (counted as failures) | 0 |
-| Average tool calls per task | 4.3 |
-| First reply, median and p95 | 6.1 s and 10.7 s |
-| Average cost per task | $0.0088 (paid-tier list price) |
+| Average tool calls per task | 4.2 |
+| First reply, median and p95 | 7.8 s and 18.5 s |
+| Average cost per task | $0.0089 (paid-tier list price) |
 
 **How to read these.** Both runs used MongoDB Atlas from a laptop, which adds network time to each reply. We built Genie knowing the 40 intents, so a high score there is expected. 16 of them can't be met as worded (Delhi has no chicken biryani, for example). Those pass when Genie says so and offers something safe. The hard set is small and is also ours. Models vary between runs.
 

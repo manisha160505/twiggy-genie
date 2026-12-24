@@ -94,9 +94,12 @@ async def add(
             raise _refuse(verdict)
         restaurant = await orderable_restaurant(user, dish["restaurant_id"])
         if cart["items"] and cart["restaurant_id"] != restaurant["_id"]:
+            held = await render(user, cart)
+            food = ", ".join(f"{i.quantity} × {i.name}" for i in held.items)
             raise DomainError(
                 "DIFFERENT_RESTAURANT",
-                "The cart has dishes from another restaurant. Ask the user, then retry with replace_cart=true.",
+                f"The cart holds {food} from {held.restaurant_name}, and an order comes from one restaurant. "
+                "Ask the user whether to replace it, then retry with replace_cart=true.",
             )
         cart["restaurant_id"] = restaurant["_id"]
         line = next((i for i in cart["items"] if i["dish_id"] == dish["_id"] and not i.get("eater")), None)

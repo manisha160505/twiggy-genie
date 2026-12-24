@@ -56,7 +56,7 @@ export function OrderTracker({ initial }: { initial: Order }) {
             {STEPS.map(([key, label], i) => (
               <li key={key}>
                 <div className={`h-1.5 rounded-full ${i <= reached ? "bg-leaf" : "bg-line"}`} />
-                <span className={`mt-1 block text-xs sm:text-sm ${i === reached ? "font-semibold" : "text-soft"}`}>{label}</span>
+                <span className={`mt-1 flex text-xs whitespace-nowrap sm:text-sm ${i === STEPS.length - 1 ? "justify-end" : ""} ${i === reached ? "font-semibold" : "text-soft max-[430px]:hidden"}`}>{label}</span>
               </li>
             ))}
           </ol>

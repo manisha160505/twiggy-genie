@@ -165,5 +165,17 @@ def cap_change(text: str) -> int:
     return -int(m.group(2)) if m.group(1).lower() in ("reduce", "lower", "decrease", "cut") else int(m.group(2))
 
 
+_DROPS_FOOD = re.compile(
+    r"\b(?:instead|rather|actually|forget|replace|swap|switch|change|scrap|drop|remove|empty|clear|start over|"
+    r"(?:different|another|other|new) (?:restaurant|place|order|cart)|badal|badlo|hatao|hata)\b",
+    re.I,
+)
+
+
+def drops_old_food(text: str) -> bool:
+    """The user may be giving up what is in the cart. Without this, code won't let it be replaced unasked."""
+    return bool(_DROPS_FOOD.search(text))
+
+
 def drops_cap(text: str) -> bool:
     return bool(_NO_CAP.search(text))

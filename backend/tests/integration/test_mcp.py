@@ -196,6 +196,7 @@ async def test_one_restaurant_per_cart(new_token):
     async with mcp(new_token()) as m:
         await m.ok("add_to_cart", dish_id="D0001")
         assert await m.refused("add_to_cart", dish_id=other["id"]) == "DIFFERENT_RESTAURANT"
+        assert [i["dish_id"] for i in (await m.ok("view_cart"))["items"]] == ["D0001"]
         cart = await m.ok("add_to_cart", dish_id=other["id"], replace_cart=True)
         assert [i["dish_id"] for i in cart["items"]] == [other["id"]]
 
