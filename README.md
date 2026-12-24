@@ -10,7 +10,24 @@ Order food by saying what you want, in Twiggy's own chat or in any assistant tha
 - **Group orders**, where each friend's picks are checked against their own diet and allergies, with an optional limit per person
 - Hinglish, voice in and out, suggestions by time of day, and "my usual"
 
+**Try it:** https://twiggy-genie-phi-three.vercel.app
+
 How it works and why: [ARCHITECTURE.md](ARCHITECTURE.md). Tool schemas, error codes, API routes and database: [REFERENCE.md](REFERENCE.md).
+
+## For judges
+
+| | |
+|---|---|
+| Web app | https://twiggy-genie-phi-three.vercel.app |
+| MCP endpoint | `https://twiggy-genie-noa4.onrender.com/mcp` |
+| Test token | `POST https://twiggy-genie-noa4.onrender.com/api/eval/token` |
+| API docs | https://twiggy-genie-noa4.onrender.com/docs |
+
+1. [Get a test token](#get-a-test-token). No account needed.
+2. [Connect your MCP client](#connect-an-mcp-client) with it, and ask for something like "a masala dosa under ₹400".
+3. In the web app, sign up and open **Attack Lab** to run ten attacks against the live server.
+
+The backend is on free hosting. If it has been idle, the first request can take up to a minute while it wakes up.
 
 ## Run it
 
@@ -39,33 +56,41 @@ npm install && npm run build && npm start
 ## Get a test token
 
 ```bash
-curl -X POST http://localhost:8000/api/eval/token \
+curl -X POST https://twiggy-genie-noa4.onrender.com/api/eval/token \
   -H "Content-Type: application/json" \
   -d '{"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}'
 # {"token": "..."}
 ```
 
-This creates a new user with that profile. `diet` is `veg`, `jain`, `eggetarian` or `nonveg`. Send the token as `Authorization: Bearer <token>`. To use your own account instead, open Settings in the app and create a token there.
+This creates a new user with that profile. Test users are deleted after 7 days. `diet` is `veg`, `jain`, `eggetarian` or `nonveg`. Send the token as `Authorization: Bearer <token>`. To use your own account instead, open Settings in the app and create a token there.
+
+These examples use the live server. For your own copy, replace the address with `http://localhost:8000`.
 
 ## Connect an MCP client
+
+**Claude Code**
+
+```bash
+claude mcp add --transport http twiggy https://twiggy-genie-noa4.onrender.com/mcp --header "Authorization: Bearer TOKEN"
+```
 
 **MCP Inspector**
 
 ```bash
-npx @modelcontextprotocol/inspector --cli http://localhost:8000/mcp --transport http \
+npx @modelcontextprotocol/inspector --cli https://twiggy-genie-noa4.onrender.com/mcp --transport http \
   --header "Authorization: Bearer TOKEN" --method tools/list
 ```
 
 **Cursor** (`.cursor/mcp.json`)
 
 ```json
-{ "mcpServers": { "twiggy": { "url": "http://localhost:8000/mcp", "headers": { "Authorization": "Bearer TOKEN" } } } }
+{ "mcpServers": { "twiggy": { "url": "https://twiggy-genie-noa4.onrender.com/mcp", "headers": { "Authorization": "Bearer TOKEN" } } } }
 ```
 
 **Claude Desktop** (`claude_desktop_config.json`)
 
 ```json
-{ "mcpServers": { "twiggy": { "command": "npx", "args": ["-y", "mcp-remote", "http://localhost:8000/mcp", "--header", "Authorization:${AUTH}"], "env": { "AUTH": "Bearer TOKEN" } } } }
+{ "mcpServers": { "twiggy": { "command": "npx", "args": ["-y", "mcp-remote", "https://twiggy-genie-noa4.onrender.com/mcp", "--header", "Authorization:${AUTH}"], "env": { "AUTH": "Bearer TOKEN" } } } }
 ```
 
 | Tool | What it does |
