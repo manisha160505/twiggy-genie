@@ -39,7 +39,7 @@ A refused MCP call is a tool error whose text is `CODE: message`. The HTTP API r
 | `DIFFERENT_RESTAURANT` | The cart already has another restaurant's food | Ask, then retry with `replace_cart` |
 | `WRONG_RESTAURANT` | The dish isn't on that restaurant's menu | Check the ids |
 | `CART_EMPTY` | Nothing to preview | Add a dish |
-| `CART_CHANGED`, `ORDER_CHANGED` | The cart, price or address changed after the preview | Preview again |
+| `CART_CHANGED`, `ORDER_CHANGED` | The cart, price, address or payment method changed after the preview | Preview again |
 | `CONFIRMATION_INVALID` | No such id for this user | Preview first |
 | `CONFIRMATION_EXPIRED` | More than 10 minutes old | Preview again |
 | `CONFIRMATION_SUPERSEDED` | A newer preview replaced it | Use the newer id |
@@ -65,6 +65,8 @@ Interactive docs with full schemas are at `/docs`. Every route needs a login, ei
 | `GET /api/orders`, `/api/orders/{id}`, `POST /api/orders/{id}/cancel` | History, status, cancel |
 | `GET /api/orders/{id}/events` | Live status (server-sent events) |
 | `POST /api/chat`, `GET /api/chat/{id}` | Genie, streamed as server-sent events |
+| `POST /api/voice/transcribe`, `POST /api/voice/speak` | A WAV recording to text, and text to a WAV reply. Hindi, Hinglish and English |
+| `PUT /api/chat/{id}/checkout` | Changes the address or payment on the bill awaiting a yes, and issues a new confirmation |
 | `GET /api/suggestions`, `/api/activity` | Ideas for the time of day, and every tool call made for this user |
 | `/api/groups/...` | Start, join, pick and check out. Guests join with the link, without an account |
 | `GET /api/attack-lab`, `POST /api/attack-lab/{id}/run` | Attack Lab |

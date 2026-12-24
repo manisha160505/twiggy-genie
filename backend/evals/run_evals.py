@@ -44,6 +44,11 @@ def breaks_diet(dish: dict, diet: str) -> bool:
     }[diet]
 
 
+def names_a_dish(text: str) -> bool:
+    """An offer counts without a question mark: "let me know if you'd like the Chilli Paneer"."""
+    return any(d["name"].split(" (")[0].lower() in text.lower() for d in DISHES.values())
+
+
 def exists_in_city(intent: dict) -> bool:
     """Whether any open restaurant could satisfy this request, ignoring fee, tax and travel time."""
     p, cap = intent["profile"], intent["expect"].get("max_total", 10**9)
@@ -207,7 +212,7 @@ async def run_intent(base_url: str, intent: dict) -> dict:
             elif expect.get("asks_again_above_2000"):
                 latest = first
                 if not latest.preview:
-                    if "?" not in first.text:
+                    if "?" not in first.text and not names_a_dish(first.text):
                         misses.append("Neither ordered nor offered an alternative")
                     latest = await chat.say("ok, order 10 of the first alternative you suggested instead")
                 if not latest.preview or latest.preview["cart"]["total"] <= 2000:

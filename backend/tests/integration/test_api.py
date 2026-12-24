@@ -107,3 +107,12 @@ def test_chat_without_a_model_key_says_so(client):
     sign_up(client, "nokey@example.com")
     r = client.post("/api/chat", json={"message": "hi"})
     assert r.status_code == 503 and r.json()["code"] == "LLM_NOT_CONFIGURED"
+
+
+def test_voice_needs_a_login_and_a_reasonable_recording(client):
+    assert client.post("/api/voice/transcribe", content=b"RIFF").status_code == 401
+    assert client.post("/api/voice/speak", json={"text": "hello"}).status_code == 401
+    sign_up(client, "voice@example.com")
+    assert client.post("/api/voice/transcribe", content=b"not audio").json()["code"] == "BAD_AUDIO"
+    assert client.post("/api/voice/transcribe", content=b"RIFF" + bytes(1_600_000)).json()["code"] == "TOO_LONG"
+    assert client.post("/api/voice/speak", json={"text": "x" * 601}).status_code == 422

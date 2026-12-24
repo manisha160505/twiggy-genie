@@ -21,16 +21,13 @@ const ALLERGENS = [
   ["fish", "Fish"],
 ] as const;
 
-const chip =
-  "inline-flex min-h-11 cursor-pointer items-center rounded-md border border-line bg-paper px-3.5 font-medium hover:border-leaf has-checked:border-leaf has-checked:bg-leaf has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-leaf";
-
 export function DietPicker({ value, onChange }: { value: Diet; onChange: (d: Diet) => void }) {
   return (
     <fieldset>
       <legend className="mb-1.5 font-semibold">Diet</legend>
       <div className="flex flex-wrap gap-2">
         {DIETS.map((d) => (
-          <label key={d.value} className={chip}>
+          <label key={d.value} className="chip">
             <input type="radio" name="diet" className="sr-only" checked={value === d.value} onChange={() => onChange(d.value)} />
             {d.label}
           </label>
@@ -48,7 +45,7 @@ export function AllergenPicker({ value, onChange }: { value: string[]; onChange:
       <p className="mb-1.5 text-soft">Dishes with these can never be added to your cart.</p>
       <div className="flex flex-wrap gap-2">
         {ALLERGENS.map(([key, label]) => (
-          <label key={key} className={chip}>
+          <label key={key} className="chip">
             <input type="checkbox" className="sr-only" checked={value.includes(key)} onChange={() => toggle(key)} />
             {label}
           </label>

@@ -1,5 +1,8 @@
 export type Diet = "veg" | "jain" | "eggetarian" | "nonveg";
 
+export const PAYMENTS = ["Cash on delivery", "UPI on delivery"] as const;
+export type Payment = (typeof PAYMENTS)[number];
+
 export interface Profile {
   diet: Diet;
   allergens: string[];
@@ -7,6 +10,12 @@ export interface Profile {
   city: string;
   area: string;
   address_line: string;
+  payment?: Payment;
+}
+export interface Checkout {
+  address_line: string;
+  area: string;
+  payment: Payment;
 }
 export interface User {
   id: string;
@@ -45,6 +54,7 @@ export interface Cart {
 export interface Preview {
   cart: Cart;
   delivery_address: string;
+  payment_method: Payment;
   warnings: string[];
 }
 export type OrderStatus = "PLACED" | "ACCEPTED" | "PREPARING" | "OUT_FOR_DELIVERY" | "DELIVERED" | "CANCELLED";
@@ -55,6 +65,7 @@ export interface Order {
   items: CartLine[];
   total: number;
   delivery_address: string;
+  payment_method: Payment;
   eta_minutes: number;
   placed_at: string;
   timeline: { status: OrderStatus; at: string }[];
@@ -101,6 +112,7 @@ export interface ToolCall {
   ms?: number;
 }
 export type Card = { kind: "preview"; data: Preview } | { kind: "order"; data: Order } | { kind: "dishes"; data: { instead: boolean; quantity: number; dishes: DishOption[] } };
+export const hasBill = (m: Message) => !!m.cards?.some((c) => c.kind === "preview");
 export interface Message {
   role: "user" | "genie";
   text: string;

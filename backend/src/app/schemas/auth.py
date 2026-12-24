@@ -3,6 +3,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
 Diet = Literal["veg", "jain", "eggetarian", "nonveg"]
+Payment = Literal["Cash on delivery", "UPI on delivery"]
 
 
 class ProfileIn(BaseModel):
@@ -12,6 +13,7 @@ class ProfileIn(BaseModel):
     city: str = "Bengaluru"
     area: str = "City centre"
     address_line: str = Field(default="", max_length=160)
+    payment: Payment = "Cash on delivery"
 
     @field_validator("diet", mode="before")
     @classmethod

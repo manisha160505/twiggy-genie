@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from mcp.server.transport_security import TransportSecuritySettings
 
-from app.api.routes import auth, chat, commerce, groups, lab
+from app.api.routes import auth, chat, commerce, groups, lab, voice
 from app.core.exceptions import DomainError
 from app.database import session
 from app.mcp_server.server import build_server
@@ -52,7 +52,7 @@ async def health() -> dict:
     return {"status": "ok"}
 
 
-for module in (auth, commerce, chat, groups, lab):
+for module in (auth, commerce, chat, groups, lab, voice):
     app.include_router(module.router, prefix="/api")
 
 

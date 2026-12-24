@@ -20,13 +20,13 @@ async function toError(response: Response): Promise<ApiError> {
 
 export async function api<T>(
   path: string,
-  { json, ...init }: Omit<RequestInit, "body"> & { json?: unknown } = {},
+  { json, audio, ...init }: Omit<RequestInit, "body"> & { json?: unknown; audio?: Blob } = {},
 ): Promise<T> {
   const response = await fetch(`/api${path}`, {
     ...init,
     method: init.method ?? (json === undefined ? "GET" : "POST"),
     headers: { ...(json === undefined ? {} : { "Content-Type": "application/json" }), ...init.headers },
-    body: json === undefined ? undefined : JSON.stringify(json),
+    body: json === undefined ? audio : JSON.stringify(json),
   });
   if (!response.ok) throw await toError(response);
   return response.status === 204 ? (undefined as T) : response.json();

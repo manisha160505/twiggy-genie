@@ -5,6 +5,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.schemas.auth import Payment
+
 
 class DishOut(BaseModel):
     dish_id: str
@@ -106,6 +108,7 @@ class PreviewOut(BaseModel):
     expires_at: datetime
     cart: CartOut
     delivery_address: str
+    payment_method: Payment
     warnings: list[str] = []
     requires_second_confirmation: bool = Field(description="True above ₹2,000: the user must agree twice")
     next_step: str
@@ -123,6 +126,7 @@ class OrderOut(BaseModel):
     items: list[CartLine]
     total: int
     delivery_address: str
+    payment_method: Payment
     eta_minutes: int
     placed_at: datetime
     timeline: list[OrderEvent]

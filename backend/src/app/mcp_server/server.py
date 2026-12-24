@@ -213,7 +213,8 @@ def build_server() -> MCPServer:
     ) -> PreviewOut:
         """Check the cart again and get a confirmation_id for exactly this order. Nothing is ordered yet.
 
-        Show the user the items, total and address, then wait for their yes. Any cart change voids the id.
+        Show the user the items, total, address and payment method, then wait for their yes.
+        Any cart change voids the id.
         """
         return await orders.preview(_user(), exclude_allergens, max_total, no_onion_garlic)
 

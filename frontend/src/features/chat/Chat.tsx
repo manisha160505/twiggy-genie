@@ -7,7 +7,8 @@ import { Bill } from "@/features/cart/Bill";
 import { CartPanel, useCart } from "@/features/cart/CartPanel";
 import { OrderTracker } from "@/features/orders/OrderTracker";
 import { api, rupees } from "@/lib/api";
-import type { Message } from "@/lib/types";
+import { hasBill, type Checkout, type Message } from "@/lib/types";
+import { CheckoutDetails } from "./CheckoutDetails";
 import { DishCards } from "./DishCards";
 import { ToolTrace } from "./ToolTrace";
 import { useChat } from "./useChat";
@@ -43,7 +44,7 @@ function Opening({ onPick }: { onPick: (text: string) => void }) {
   );
 }
 
-function GenieMessage({ message, live, onPick }: { message: Message; live: boolean; onPick?: (text: string) => void }) {
+function GenieMessage({ message, live, onPick, onCheckout }: { message: Message; live: boolean; onPick?: (text: string) => void; onCheckout?: (change: Checkout) => Promise<void> }) {
   return (
     <div className="space-y-3">
       <ToolTrace calls={message.trace ?? []} />
@@ -54,7 +55,7 @@ function GenieMessage({ message, live, onPick }: { message: Message; live: boole
               {card.kind === "order" ? (
                 <OrderTracker initial={card.data} />
               ) : (
-                <Bill cart={card.data.cart} footer={<p className="mt-3 text-soft">Delivering to {card.data.delivery_address}</p>} />
+                <Bill cart={card.data.cart} footer={<CheckoutDetails preview={card.data} onSave={onCheckout} />} />
               )}
             </div>
           ),
@@ -77,7 +78,8 @@ function GenieMessage({ message, live, onPick }: { message: Message; live: boole
 
 export function Chat() {
   const cart = useCart();
-  const { messages, busy, awaitingYes, error, send, reset } = useChat(cart.refresh);
+  const { user, setUser } = useSession();
+  const { messages, busy, awaitingYes, error, send, saveCheckout, reset } = useChat(cart.refresh, setUser);
   const [draft, setDraft] = useState("");
   const [notice, setNotice] = useState("");
   const [cartOpen, setCartOpen] = useState(false);
@@ -100,6 +102,7 @@ export function Chat() {
     e.preventDefault();
     say(draft);
   };
+  const bill = messages.findLastIndex(hasBill); // The one a yes would accept
   const count = cart.cart?.items.reduce((n, i) => n + i.quantity, 0) ?? 0;
   const panel = <CartPanel state={cart} busy={busy} onCheckout={() => say("Show me the order preview")} />;
 
@@ -115,14 +118,20 @@ export function Chat() {
                   {m.text}
                 </p>
               ) : (
-                <GenieMessage key={i} message={m} live={busy && i === messages.length - 1} onPick={!busy && i === messages.length - 1 ? say : undefined} />
+                <GenieMessage key={i} message={m} live={busy && i === messages.length - 1} onPick={!busy && i === messages.length - 1 ? say : undefined} onCheckout={awaitingYes && !busy && i === bill ? saveCheckout : undefined} />
               ),
             )}
             {awaitingYes && !busy && (
               <div className="flex flex-wrap gap-2">
-                <button className="btn-main" onClick={() => say("yes")}>
-                  Yes, place the order
-                </button>
+                {user?.profile.address_line ? (
+                  <button className="btn-main" onClick={() => say("yes")}>
+                    Yes, place the order
+                  </button>
+                ) : (
+                  <button className="btn-main" onClick={() => document.getElementById("flat-and-street")?.focus()}>
+                    Add your address to order
+                  </button>
+                )}
                 <button className="btn-quiet" onClick={() => input.current?.focus()}>
                   Change something
                 </button>
@@ -157,7 +166,7 @@ export function Chat() {
                 ref={input}
                 className="field min-h-11 flex-1 text-lg"
                 aria-label="Message Genie"
-                placeholder={voice.listening ? "Listening…" : "Something spicy under 300, no peanuts"}
+                placeholder={voice.state === "listening" ? "Listening…" : voice.state === "writing" ? "Writing that down…" : "Something spicy under 300, no peanuts"}
                 maxLength={1000}
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
@@ -165,13 +174,13 @@ export function Chat() {
               {voice.supported && (
                 <button
                   type="button"
-                  className={`btn-quiet px-3 ${voice.listening ? "border-chilli text-chilli" : ""}`}
+                  className={`btn-quiet px-3 ${voice.state === "listening" ? "border-chilli text-chilli" : ""}`}
                   onClick={voice.toggle}
-                  disabled={busy}
-                  aria-pressed={voice.listening}
-                  aria-label={voice.listening ? "Stop listening" : "Speak to Genie"}
+                  disabled={busy || voice.state === "writing"}
+                  aria-pressed={voice.state === "listening"}
+                  aria-label={voice.state === "listening" ? "Stop and send" : "Speak to Genie"}
                 >
-                  {voice.listening ? <Square className="size-5" /> : <Mic className="size-5" />}
+                  {voice.state === "listening" ? <Square className="size-5" /> : <Mic className="size-5" />}
                 </button>
               )}
               <button className="btn-main px-3" disabled={busy || !draft.trim()} aria-label="Send">

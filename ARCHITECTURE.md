@@ -25,11 +25,11 @@ Claude, Cursor, Inspector, evals ─────┼─────────�
 
 ## Why the confirmation id lives in code
 
-A prompt can be argued with. A database row can't. `preview_order` stores a confirmation holding a hash of the user, cart version, every dish, quantity and price, the total and the address. `place_order` looks up that row, rebuilds the hash from the current cart and compares.
+A prompt can be argued with. A database row can't. `preview_order` stores a confirmation holding a hash of the user, cart version, every dish, quantity and price, the total, the address and the payment method. `place_order` looks up that row, rebuilds the hash from the current cart and compares.
 
 - **Single use, no races.** Using up the id, creating the order and emptying the cart are one MongoDB transaction. A unique index on `orders.confirmation_id` backs it up. Six simultaneous calls make one order (`test_simultaneous_placement_makes_one_order`).
 - **All or nothing.** If any write fails, all of them roll back and the same id still works (`test_failure_halfway_through_placing_rolls_everything_back`).
-- **Expires** after 10 minutes. A newer preview replaces it, and any cart change voids it.
+- **Expires** after 10 minutes. A newer preview replaces it, and any change to the cart, address or payment voids it.
 - **Above ₹2,000** the first `place_order` is always refused, even if the caller sets `confirm_high_value` straight away. Only a later call can succeed.
 
 **What this can't prove:** in someone else's assistant, the server can't know that a person, and not the model, said yes. It guarantees that a preview happened and that the order matches it. In Genie we close that gap: `place_order` is never given to the model. Code places the order, and only when the user's whole message is a plain yes to the preview they were just shown. "Yes but make it two" counts as an edit.
@@ -70,7 +70,7 @@ The order simulator keeps its state in MongoDB, and each step only applies if th
 ## Known limits
 
 - Photos aren't of the exact plate. Four are close matches: Paneer Biryani, Fruit Custard, Sprouts Chaat and Veg Manchurian.
-- Payment isn't simulated. Orders are placed without a payment step, because the brief doesn't ask for one.
+- Payment is at the door, in cash or by UPI. The choice is part of the confirmation, but no money moves online and we don't show a pretend payment. Outside MCP clients get the saved choice, or cash.
 - Rate limits are kept in memory, so they are per process.
-- Voice needs a browser with the Web Speech API, such as Chrome.
+- Voice sends one short recording per message to Gemini, which writes it down and also makes the spoken reply. Nothing is recorded until the microphone is tapped, and we don't store audio. Each spoken reply adds about 3 seconds.
 - MCP sign-in uses bearer tokens, not OAuth, so apps that only support OAuth connectors need the `mcp-remote` bridge shown in the README.

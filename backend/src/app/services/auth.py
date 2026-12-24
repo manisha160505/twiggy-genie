@@ -28,6 +28,7 @@ def build_profile(data: ProfileIn) -> dict:
         "city": city,
         "area": area,
         "address_line": data.address_line.strip(),
+        "payment": data.payment,
         "lat": lat,
         "lng": lng,
     }

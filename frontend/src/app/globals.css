@@ -12,6 +12,15 @@
   --color-marigold-dark: #e0a010;
   --color-chilli: #ab2a1d;
   --color-chilli-tint: #fbe9e6;
+  /* About 10% below Tailwind's sizes. The smallest, text-xs, stays at 12px. */
+  --text-sm: 0.8125rem;
+  --text-base: 0.9rem;
+  --text-lg: 1.0125rem;
+  --text-xl: 1.125rem;
+  --text-2xl: 1.35rem;
+  --text-3xl: 1.6875rem;
+  --text-4xl: 2.025rem;
+  --text-5xl: 2.7rem;
   --font-sans: var(--font-mukta), system-ui, sans-serif;
   --font-display: var(--font-baloo), var(--font-mukta), sans-serif;
 }
@@ -19,6 +28,7 @@
 body {
   background: var(--color-canvas);
   color: var(--color-ink);
+  font-size: var(--text-base);
 }
 
 button,
@@ -36,7 +46,7 @@ button:disabled {
 
 @layer components {
   .field {
-    @apply w-full rounded-md border border-line bg-paper px-3 py-2.5 text-ink placeholder:text-soft;
+    @apply w-full rounded-md border border-line bg-paper px-3 py-2.5 text-ink placeholder:text-soft max-sm:text-[1rem]; /* iPhones zoom in on anything smaller */
   }
   .btn,
   .btn-main,
@@ -48,6 +58,9 @@ button:disabled {
   }
   .btn-quiet {
     @apply border border-line bg-paper text-ink hover:border-leaf hover:text-leaf;
+  }
+  .chip {
+    @apply inline-flex min-h-11 cursor-pointer items-center rounded-md border border-line bg-paper px-3.5 font-medium hover:border-leaf has-checked:border-leaf has-checked:bg-leaf has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-leaf;
   }
   .rupee {
     font-variant-numeric: tabular-nums;

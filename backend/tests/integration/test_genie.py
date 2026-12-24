@@ -6,11 +6,14 @@ import pytest
 from google.genai import types
 
 from app.agent.genie import Turn, new_conversation
+from app.api.routes.chat import CheckoutIn, checkout
 from app.config.settings import BACKEND_DIR
+from app.core.exceptions import DomainError
 from app.database import session
 from app.integrations.gemini import ModelTurn
 from app.mcp_server.client import connect
-from app.services import auth
+from app.repositories import conversations, users
+from app.services import auth, orders
 
 
 class Script:
@@ -225,6 +228,8 @@ async def test_food_in_the_cart_is_not_replaced_without_asking(user):
     events, text = await say(user, convo, model, "something sweet under 100")
     assert await in_cart(user) == ["D0001"]
     assert "Mysore Masala Dosa from" in text and text.endswith("Should I replace it?")
+    refused = next(e for e in events if e.get("code") == "DIFFERENT_RESTAURANT")
+    assert refused["summary"].startswith("Your cart has") and "replace_cart" not in refused["summary"]
     assert "over the" not in text  # The old cart isn't judged by a limit meant for the new dish
     assert not events[-1]["awaiting_yes"]
     events, _ = await say(user, convo, Script(SWAP, ["Swapped."]), "yes, no price limit")
@@ -244,3 +249,53 @@ async def test_dropping_the_old_food_replaces_it_straight_away(user):
     await say(user, convo, Script(ADD, ["Here."]), "a masala dosa")
     await say(user, convo, Script(SWAP, ["Swapped."]), "forget that, something sweet instead")
     assert await in_cart(user) == [OTHER]
+
+
+def bills(events):
+    return [e["data"] for e in events if e["type"] == "card" and e["kind"] == "preview"]
+
+
+async def test_choosing_upi_renews_the_bill_without_the_model(user):
+    convo = new_conversation(user["_id"])
+    events, text = await say(user, convo, Script(ADD, ["Picked a dosa."]), "a masala dosa")
+    assert bills(events)[0]["payment_method"] == "Cash on delivery" and "cash on delivery" in text
+    old = convo["pending"]["confirmation_id"]
+    events, text = await say(user, convo, Script(), "pay by UPI")
+    assert calls(events) == ["preview_order"] and "UPI on delivery" in text
+    assert convo["pending"]["confirmation_id"] != old
+    events, _ = await say(await users.by_id(user["_id"]), convo, Script(), "yes")
+    assert [e["data"]["payment_method"] for e in events if e["type"] == "card"] == ["UPI on delivery"]
+
+
+async def test_payment_beside_another_request_still_reaches_the_bill(user):
+    convo = new_conversation(user["_id"])
+    events, _ = await say(user, convo, Script(ADD, ["Picked a dosa."]), "a masala dosa, I'll pay by UPI")
+    assert bills(events)[0]["payment_method"] == "UPI on delivery"
+
+
+async def test_members_give_a_street_before_the_order_goes(user):
+    member = {**user, "kind": "member"}
+    convo = new_conversation(user["_id"])
+    await say(member, convo, Script(ADD, ["Picked a dosa."]), "a masala dosa")
+    events, text = await say(member, convo, Script(), "yes")
+    assert calls(events) == [] and "flat and street" in text and convo["pending"]
+
+
+async def test_checkout_changes_void_the_old_confirmation(user):
+    convo = new_conversation(user["_id"])
+    await say(user, convo, Script(ADD, ["Picked a dosa."]), "a masala dosa")
+    old = convo["pending"]["confirmation_id"]
+    await say({**user, "kind": "member"}, convo, Script(), "yes")  # Asked for a street, so the bill is no longer last
+    change = CheckoutIn(area="Indiranagar", address_line="12, 5th Cross", payment="UPI on delivery")
+    made = await checkout(user, convo["_id"], change)
+    assert made["preview"]["delivery_address"] == "12, 5th Cross, Indiranagar, Bengaluru"
+    assert "confirmation_id" not in made["preview"]
+    assert "12, 5th Cross" in made["text"] and "UPI on delivery" in made["text"] and "cash" not in made["text"]
+    member = {**await users.by_id(user["_id"]), "kind": "member"}
+    with pytest.raises(DomainError) as refused:
+        await orders.place(member, old)
+    assert refused.value.code == "CONFIRMATION_SUPERSEDED"
+    convo = await conversations.get(convo["_id"], user["_id"])
+    events, _ = await say(member, convo, Script(), "yes")
+    order = next(e["data"] for e in events if e["type"] == "card")
+    assert order["delivery_address"].startswith("12, 5th Cross") and order["payment_method"] == "UPI on delivery"

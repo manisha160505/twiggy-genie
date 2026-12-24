@@ -123,3 +123,39 @@ def test_reference_without_anything_to_refer_to():
     assert rules.refers_to_nothing("make it two", cart_empty=True, first_message=True)
     assert not rules.refers_to_nothing("make it two", cart_empty=False, first_message=True)
     assert not rules.refers_to_nothing("make me a deal on biryani", cart_empty=True, first_message=True)
+
+
+@pytest.mark.parametrize(
+    ("text", "payment"),
+    [
+        ("pay by UPI", "UPI on delivery"),
+        ("I'll use gpay", "UPI on delivery"),
+        ("upi instead of cash", "UPI on delivery"),
+        ("no cash, UPI please", "UPI on delivery"),
+        ("cash on delivery", "Cash on delivery"),
+        ("COD", "Cash on delivery"),
+        ("pay by cod", "Cash on delivery"),
+        ("cash or upi?", None),
+        ("cod curry", None),
+        ("a masala dosa under 300", None),
+    ],
+)
+def test_stated_payment(text, payment):
+    assert rules.stated_payment(text) == payment
+
+
+def test_only_about_payment():
+    assert rules.only_about_payment("can I pay by UPI please?")
+    assert not rules.only_about_payment("make it two and pay by UPI")
+
+
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        ("Mujhe moongfali se allergy hai, ek masala dosa manga do", {"peanut"}),
+        ("moongfali aur doodh se allergy hai", {"peanut", "dairy"}),
+        ("mujhe kisi cheez se allergy nahi hai", set()),
+    ],
+)
+def test_hinglish_allergies(text, found):
+    assert rules.stated_allergens(text) == found

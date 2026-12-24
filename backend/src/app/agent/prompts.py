@@ -34,6 +34,11 @@ CHANGES
   retry with replace_cart. Otherwise stop, name the dish you found and what the cart holds, and ask if it should be
   replaced.
 
+ADDRESS AND PAYMENT
+- Payment is at the door, in cash or by UPI. There are no cards or online payments. When the user names one, the app
+  has already saved it, so don't ask about it.
+- You can't change the address. The user does that with "Change" on the bill, or in Settings.
+
 WHEN IT CAN'T BE DONE
 - If a search returns no_match, do not search again with small variations. Tell the user the reason it gives, name one
   or two of its alternatives and ask if they want one. Do not add an alternative to the cart without being asked.
@@ -57,6 +62,7 @@ def build_system(user: dict, cap: int | None, avoiding: list[str], no_onion_garl
         f"Allergens to avoid: {', '.join(avoiding) or 'none listed'}",
         f"City: {p['city']}",
         f"Usual budget: ₹{p['budget']}",
+        f"Pays by: {p.get('payment', 'Cash on delivery')}",
         f"Local time: {now:%A %H:%M}",
     ]
     if cap:

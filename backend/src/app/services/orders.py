@@ -1,7 +1,8 @@
 """Preview, placement, tracking and cancellation.
 
 An order can only be created from a confirmation id, and that id is tied to one exact order: the user,
-the cart version, every dish and price, the bill and the address. Nothing a model says can substitute for it.
+the cart version, every dish and price, the bill, the address and the payment method. Nothing a model says can
+substitute for it.
 """
 
 import hashlib
@@ -26,6 +27,10 @@ def address_of(user: dict) -> str:
     return ", ".join(x for x in (p["address_line"], p["area"], p["city"]) if x)
 
 
+def payment_of(user: dict) -> str:
+    return user["profile"].get("payment", "Cash on delivery")
+
+
 def fingerprint(user: dict, cart: dict, quote: CartOut) -> str:
     p = user["profile"]
     facts = {
@@ -35,6 +40,7 @@ def fingerprint(user: dict, cart: dict, quote: CartOut) -> str:
         "items": [(i.dish_id, i.quantity, i.unit_price, i.for_person) for i in quote.items],
         "total": quote.total,
         "address": [address_of(user), p["lat"], p["lng"]],
+        "payment": payment_of(user),
     }
     return hashlib.sha256(json.dumps(facts, sort_keys=True).encode()).hexdigest()
 
@@ -78,9 +84,11 @@ async def preview(
         expires_at=expires,
         cart=quote,
         delivery_address=address_of(user),
+        payment_method=payment_of(user),
         warnings=warnings,
         requires_second_confirmation=high_value,
-        next_step="Show the user this cart, the total and the address. Call place_order only after they say yes.",
+        next_step="Show the user this cart, the total, the address and how they will pay. "
+        "Call place_order only after they say yes.",
     )
 
 
@@ -104,7 +112,9 @@ async def place(user: dict, confirmation_id: str, confirm_high_value: bool = Fal
         raise DomainError("CART_CHANGED", "The cart changed after the preview. Call preview_order again.")
     quote = await cart_service.check_ready(user, cart)
     if fingerprint(user, cart, quote) != conf["fingerprint"]:
-        raise DomainError("ORDER_CHANGED", "Price, address or cart changed after the preview. Preview it again.")
+        raise DomainError(
+            "ORDER_CHANGED", "Price, address, payment or cart changed since the preview. Preview it again."
+        )
 
     if quote.total > HIGH_VALUE_LIMIT:
         # The first attempt always stops here, even if the caller sets the flag up front.
@@ -128,6 +138,7 @@ async def place(user: dict, confirmation_id: str, confirm_high_value: bool = Fal
         "taxes": quote.taxes,
         "total": quote.total,
         "delivery_address": address_of(user),
+        "payment_method": payment_of(user),
         "eta_minutes": quote.eta_minutes,
         "status": "PLACED",
         "timeline": [{"status": "PLACED", "at": now}],
@@ -159,6 +170,7 @@ def order_out(o: dict) -> OrderOut:
         items=o["items"],
         total=o["total"],
         delivery_address=o["delivery_address"],
+        payment_method=o.get("payment_method", "Cash on delivery"),
         eta_minutes=o["eta_minutes"],
         placed_at=o["created_at"],
         timeline=o["timeline"],

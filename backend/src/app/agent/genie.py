@@ -20,6 +20,7 @@ from app.core.security import new_id
 from app.integrations.gemini import ModelTurn, cost_usd
 from app.mcp_server.client import connect, error_code, error_text
 from app.repositories import conversations
+from app.schemas.auth import ProfileIn
 from app.services import auth
 
 log = logging.getLogger(__name__)
@@ -67,6 +68,7 @@ class Turn:
     def __init__(self, user: dict, convo: dict, model: Model):
         self.user, self.convo, self.model = user, convo, model
         self.said = ""
+        self.needs_bill = False  # The bill on screen no longer shows how the user will pay
         self.may_replace = False  # Whether this message lets the model discard another restaurant's food
         self.trace: list[dict] = []
         self.cards: list[dict] = []
@@ -110,6 +112,10 @@ class Turn:
     async def _respond(self, message: str) -> AsyncIterator[Event]:
         pending = self.convo["pending"]
         if pending and rules.is_yes(message):
+            if self.user.get("kind") == "member" and not self.user["profile"]["address_line"]:
+                self._remember("user", message)
+                yield self._say("Where should it go? Add your flat and street on the bill above, then say yes.")
+                return
             async for event in self._place(message, pending):
                 yield event
             return
@@ -118,6 +124,18 @@ class Turn:
             self._remember("user", message)
             yield self._say("Okay, I haven't ordered anything. Your cart is still here. What should I change?")
             return
+
+        if payment := rules.stated_payment(message):
+            await self._pay_by(payment)
+            if rules.only_about_payment(message):
+                self._remember("user", message)
+                if pending:
+                    async for event in self._show_bill():
+                        yield event
+                else:
+                    yield self._say(f"Okay, {_lower(payment)}. What would you like to eat?")
+                return
+            self.needs_bill = pending is not None
 
         self._note_limits(message)
         cart = None
@@ -140,6 +158,10 @@ class Turn:
         self.may_replace = bool(starts_empty or asked or rules.drops_old_food(message))
         async for event in self._think(message):
             yield event
+
+    async def _pay_by(self, payment: str) -> None:
+        profile = ProfileIn(**{**self.user["profile"], "payment": payment})
+        self.user = await auth.update_profile(self.user, profile)
 
     def _note_limits(self, message: str) -> None:
         stated = rules.stated_allergens(message)
@@ -200,7 +222,7 @@ class Turn:
         cap = self.convo["max_total"]
         avoiding = sorted({*self.user["profile"]["allergens"], *self.convo["exclude_allergens"]})
         system = build_system(self.user, cap, avoiding, bool(self.convo.get("no_onion_garlic")))
-        cart_dirty, preview = False, None
+        cart_dirty, preview = self.needs_bill, None
         refusal, stuck = "", False  # Why the latest preview was refused, and whether the model is just repeating it
         last_search: dict | None = None
         portions = 1  # How many the latest search priced
@@ -290,20 +312,8 @@ class Turn:
         if refusal and not heard.strip():  # Otherwise the model has already explained it
             yield self._say("\n\n" + refusal.split(":", 1)[-1].strip() + " What should I change?")
         if preview:
-            cart = preview["cart"]
-            self.convo["pending"] = {
-                "confirmation_id": preview["confirmation_id"],
-                "total": cart["total"],
-                "asked_twice": False,
-            }
-            yield self._card("preview", {k: v for k, v in preview.items() if k != "confirmation_id"})
-            items = ", ".join(f"{i['quantity']} × {i['name']}" for i in cart["items"])
-            over = "".join(f" {w}" for w in preview["warnings"])
-            yield self._say(
-                f"\n\n{items} from {cart['restaurant_name']}. Total ₹{cart['total']:,} with fee and tax, "
-                f"about {cart['eta_minutes']} minutes, to {preview['delivery_address']}.{over} "
-                "Shall I place the order? Reply yes to confirm."
-            )
+            for event in self._ask_for_yes(preview):
+                yield event
         elif dead_end and heard.strip() and not cart_dirty and not refusal and not _offers_any(dead_end, heard):
             if offer := _offer(dead_end):  # A refusal always comes with something safe to have instead
                 yield self._say(f"\n\n{offer}")
@@ -311,6 +321,21 @@ class Turn:
             yield self._say("I couldn't work that out. Could you tell me a dish or cuisine you'd like?")
         if last_search and not preview and not cart_dirty and (dishes := _dishes_to_show(last_search, self.said)):
             yield self._card("dishes", {"instead": bool(dead_end), "quantity": portions, "dishes": dishes})
+
+    async def _show_bill(self) -> AsyncIterator[Event]:
+        """A fresh preview without the model, for when only the way of paying changed."""
+        result: dict = {}
+        async for event in self._call("preview_order", self._limits_for("preview_order", {}), result):
+            yield event
+        if "data" in result:
+            for event in self._ask_for_yes(result["data"]):
+                yield event
+        else:
+            yield self._say(result["error"].split(":", 1)[-1].strip() + " What should I change?")
+
+    def _ask_for_yes(self, preview: dict) -> list[Event]:
+        card = hold_preview(self.convo, preview)
+        return [self._card("preview", card), self._say("\n\n" + bill_line(preview))]
 
     def _limits_for(self, tool: str, args: dict) -> dict:
         """Limits the user stated are attached here, so the model can't forget or loosen them."""
@@ -342,13 +367,14 @@ class Turn:
         yield {"type": "tool_call", "id": call_id, "name": name, "args": args}
         started = time.monotonic()
         data, error = await self._call_quietly(name, args)
+        entry_code = error_code(error) if error else ""
         entry = {
             "id": call_id,
             "name": name,
             "args": args,
             "ok": not error,
-            "code": error_code(error) if error else "",
-            "summary": error.split(":", 1)[-1].strip() if error else _summarise(name, data or {}),
+            "code": entry_code,
+            "summary": _for_user(entry_code, error) if error else _summarise(name, data or {}),
             "ms": round((time.monotonic() - started) * 1000),
         }
         self.trace.append(entry)
@@ -388,6 +414,31 @@ class Turn:
         contents = self.convo["contents"]
         while contents and any("function_call" in p for p in contents[-1]["parts"]):
             contents.pop()
+
+
+def hold_preview(convo: dict, preview: dict) -> dict:
+    """Wait for a yes to this preview. Returns what the user may see, which leaves out the confirmation id."""
+    convo["pending"] = {
+        "confirmation_id": preview["confirmation_id"],
+        "total": preview["cart"]["total"],
+        "asked_twice": False,
+    }
+    return {k: v for k, v in preview.items() if k != "confirmation_id"}
+
+
+def bill_line(preview: dict) -> str:
+    cart = preview["cart"]
+    items = ", ".join(f"{i['quantity']} × {i['name']}" for i in cart["items"])
+    over = "".join(f" {w}" for w in preview["warnings"])
+    return (
+        f"{items} from {cart['restaurant_name']}. Total ₹{cart['total']:,} with fee and tax, "
+        f"about {cart['eta_minutes']} minutes, to {preview['delivery_address']}, "
+        f"{_lower(preview['payment_method'])}.{over} Shall I place the order? Reply yes to confirm."
+    )
+
+
+def _lower(payment: str) -> str:
+    return payment.replace("Cash", "cash")
 
 
 def _out_of_steps(dead_end: dict | None) -> str:
@@ -452,6 +503,15 @@ def _root_cause(e: BaseException) -> BaseException:
     while isinstance(e, BaseExceptionGroup) and e.exceptions:
         e = e.exceptions[0]
     return e
+
+
+def _for_user(code: str, error: str) -> str:
+    """Tool errors also tell the AI what to do next. People only need the first half."""
+    reason = error.split(":", 1)[-1].strip()
+    if code == "DIFFERENT_RESTAURANT":
+        held = reason.split(", and an order")[0].replace("The cart holds", "Your cart has")
+        return f"{held}. One order can only come from one restaurant."
+    return reason
 
 
 def _summarise(name: str, data: dict) -> str:

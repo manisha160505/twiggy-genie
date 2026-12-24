@@ -46,7 +46,7 @@ export function OrderTracker({ initial }: { initial: Order }) {
         <span className="rupee font-semibold">{rupees(order.total)}</span>
       </div>
       <p className="text-soft">
-        {order.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")}. To {order.delivery_address}.
+        {order.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")}. To {order.delivery_address}. {order.payment_method}.
       </p>
       {order.status === "CANCELLED" ? (
         <p className="mt-3 font-semibold text-chilli">Cancelled</p>

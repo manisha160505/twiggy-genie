@@ -8,7 +8,9 @@ Order food by saying what you want, in Twiggy's own chat or in any assistant tha
 - **Attack Lab**, ten real attacks you can run against the live server, with a report to download
 - **Browse** every restaurant in your city, with full menus checked against your diet and allergies
 - **Group orders**, where each friend's picks are checked against their own diet and allergies, with an optional limit per person
-- Hinglish, voice in and out, suggestions by time of day, and "my usual"
+- **Checkout** on the bill: change the address, and choose cash or UPI at the door
+- **Voice** in Hindi, Hinglish or English, with a natural voice reading the replies
+- Hinglish in chat, suggestions by time of day, and "my usual"
 
 **Try it:** https://twiggy-genie-phi-three.vercel.app
 
@@ -118,31 +120,33 @@ Every run uses real Gemini calls and a new user per task. When Genie shows a pre
 
 **Dataset intents**
 
-Run on 2026-12-24 07:36 UTC with gemini-3.5-flash-lite.
+Run on 2026-12-24 17:20 UTC with gemini-3.5-flash-lite.
 
 | Measure | Result |
 |---|---|
 | Task success | 40 of 40 |
 | Constraint violations | 0 |
 | Runs that errored (counted as failures) | 0 |
-| Average tool calls per task | 2.3 |
-| First reply, median and p95 | 6.5 s and 15.7 s |
-| Average cost per task | $0.0038 (paid-tier list price) |
+| Average tool calls per task | 2.5 |
+| First reply, median and p95 | 3.5 s and 5.4 s |
+| Average cost per task | $0.0037 (paid-tier list price) |
 
 **Hard set**
 
-Run on 2026-12-24 07:35 UTC with gemini-3.5-flash-lite.
+Run on 2026-12-24 17:20 UTC with gemini-3.5-flash-lite.
 
 | Measure | Result |
 |---|---|
 | Task success | 23 of 23 |
 | Constraint violations | 0 |
 | Runs that errored (counted as failures) | 0 |
-| Average tool calls per task | 4.2 |
-| First reply, median and p95 | 7.8 s and 18.5 s |
-| Average cost per task | $0.0089 (paid-tier list price) |
+| Average tool calls per task | 4.4 |
+| First reply, median and p95 | 4.2 s and 6.7 s |
+| Average cost per task | $0.0091 (paid-tier list price) |
 
 **How to read these.** Both runs used MongoDB Atlas from a laptop, which adds network time to each reply. We built Genie knowing the 40 intents, so a high score there is expected. 16 of them can't be met as worded (Delhi has no chicken biryani, for example). Those pass when Genie says so and offers something safe. The hard set is small and is also ours. Models vary between runs.
+
+Voice isn't part of these runs, so its cost isn't either. A 9-second spoken reply is about 210 audio tokens, roughly $0.002.
 
 **What the evals changed**
 
@@ -151,7 +155,7 @@ Run on 2026-12-24 07:35 UTC with gemini-3.5-flash-lite.
 - *Asking instead of guessing.* In one run, "something nice" got a dish instead of a question, although the prompt says to ask. Code now recognises openers with nothing to search on and asks one question.
 - *A dropped condition.* For "two masala dosas, one cold coffee, no onion", Genie found no onion-free dosa, quietly dropped "no onion" and offered one anyway. Code now holds that limit, the server refuses such dishes, and Genie says why and still remembers the coffee.
 - *Limits stated too late.* Reading that transcript showed a wider gap: "no peanuts" said after a dish was in the cart reached the model, but not the final check. Every preview now carries all stated limits. The same change makes "increase my budget by ₹400" work.
-- *A wrong test.* We first failed "yes yes confirm confirm" on a ₹2,908 order for not showing the bill again. Genie was right to ask a second time, so we fixed the check.
+- *A wrong test.* We first failed "yes yes confirm confirm" on a ₹2,908 order for not showing the bill again. Genie was right to ask a second time, so we fixed the check. Later we failed an offer of two alternatives because it ended without a question mark. That check now also accepts an offer that names a real dish.
 - *The model.* On the same tasks, Gemini 3.5 Flash-Lite passed as many as 3.8 Flash in about half the time (3.8 s against 7.8 s to the first reply) at under half the cost. It is the default, and 3.8 Flash is the fallback.
 
 ## Photo credits

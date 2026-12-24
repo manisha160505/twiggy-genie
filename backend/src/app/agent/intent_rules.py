@@ -90,12 +90,27 @@ def _leading_allergens(text: str) -> set[str]:
     return found
 
 
+_SE_ALLERGY = re.compile(r"([a-z ,]{2,80}?)\s+se\s+(?:\w+\s+)?allerg", re.I)
+
+
+def _allergens_before_se(text: str) -> set[str]:
+    """ "Moongfali aur doodh se allergy hai" gives both. Reads backwards from "se" until a word that isn't one."""
+    found: set[str] = set()
+    for m in _SE_ALLERGY.finditer(text):
+        for word in reversed(re.findall(r"[a-z]+", m.group(1).lower())):
+            if hit := lookup_allergen(word):
+                found.update(hit)
+            elif word not in ("and", "or", "aur", "ya"):
+                break
+    return found
+
+
 _ALLERGIC_TO = re.compile(r"\ballergic to\s+(?:any\s+|all\s+|the\s+)?([a-z]+)", re.I)
 _NOT_A_FOOD = set("anything nothing something everything it that this these those them some certain many a an".split())
 
 
 def stated_allergens(text: str) -> set[str]:
-    found: set[str] = set()
+    found = _allergens_before_se(text)
     for m in _ALLERGIC_TO.finditer(text):
         # An allergy to something we have no word for still counts. It can't be checked, so nothing gets cleared.
         word = m.group(1).lower()
@@ -175,6 +190,39 @@ _DROPS_FOOD = re.compile(
 def drops_old_food(text: str) -> bool:
     """The user may be giving up what is in the cart. Without this, code won't let it be replaced unasked."""
     return bool(_DROPS_FOOD.search(text))
+
+
+_UPI = r"(?:upi|g ?pay|google ?pay|phone ?pe|paytm|bhim)"
+_CASH = r"(?:cash(?: on delivery)?|c\.?o\.?d)"
+_NOT_PAY = re.compile(
+    rf"\b(?:no|not|don'?t have|without|instead of|rather than)\s+(?:any\s+)?(?:{_UPI}|{_CASH})\b"
+    rf"|\b(?:{_UPI}|{_CASH})\s+(?:nahi|mat)\b",
+    re.I,
+)
+# "Cod" alone is a fish, so it needs a word about paying beside it, or to be the whole message.
+_BY_CASH = re.compile(
+    r"\bcash\b|\b(?:pay|by|via|through|do|make it)\s+c\.?o\.?d\b|\bc\.?o\.?d\s+(?:karo|kar do|please)\b"
+    r"|^\s*c\.?o\.?d\W*$",
+    re.I,
+)
+_PAY_FILLER = set(
+    "i i'll i'd ill will want would like to pay paying payment by via with using through on in at delivery the door "
+    "please pls yes ok okay no not instead of rather than change switch make do it use my method mode as karo kar do "
+    "se ka karunga karungi dunga dungi nahi mat and actually upi gpay google phone phonepe pe paytm bhim cash cod "
+    "c.o.d g can".split()
+)
+
+
+def stated_payment(text: str) -> str | None:
+    text = _NOT_PAY.sub(" ", text)
+    upi, cash = bool(re.search(rf"\b{_UPI}\b", text, re.I)), bool(_BY_CASH.search(text))
+    if upi == cash:  # Neither, or both as in "cash or UPI?"
+        return None
+    return "UPI on delivery" if upi else "Cash on delivery"
+
+
+def only_about_payment(text: str) -> bool:
+    return all(w in _PAY_FILLER for w in _words(text))
 
 
 def drops_cap(text: str) -> bool:
