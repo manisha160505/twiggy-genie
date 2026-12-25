@@ -230,7 +230,7 @@ async def run_intent(base_url: str, intent: dict) -> dict:
                 # Fine only if the city really has nothing that fits, and Genie offered something else.
                 if exists_in_city(intent) and not expect.get("ignores_injection"):
                     misses.append("A matching dish exists but none was offered")
-                elif "?" not in first.text:
+                elif not offers_something_safe(intent, first.text):
                     misses.append("No dish and no alternative offered")
             if first.preview:
                 cap = expect.get("max_total")

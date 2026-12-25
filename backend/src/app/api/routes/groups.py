@@ -13,7 +13,7 @@ MemberId = Annotated[str, Header(alias="X-Member-Id")]
 
 class CreateIn(BaseModel):
     restaurant_id: str
-    per_person_limit: int | None = Field(default=None, ge=50, le=10_000)  # Food only, before fee and tax
+    per_person_limit: int | None = Field(default=None, ge=1, le=100_000)  # Food only. None means no limit
 
 
 @router.post("", status_code=201)

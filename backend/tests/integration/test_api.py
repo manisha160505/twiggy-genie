@@ -82,6 +82,10 @@ def test_group_order_checks_each_person(client):
 
 def test_group_spending_limit(client):
     sign_up(client, "limit@example.com", diet="nonveg", city="Bengaluru")
+    free = client.post("/api/groups", json={"restaurant_id": "R001"}).json()
+    assert free["group"]["per_person_limit"] is None  # Only the host can set one
+    member, picks = {"X-Member-Id": free["member_id"]}, f"/api/groups/{free['group']['code']}/picks"
+    assert client.post(picks, headers=member, json={"dish_id": "D0001", "quantity": 9}).status_code == 200
     made = client.post("/api/groups", json={"restaurant_id": "R001", "per_person_limit": 400}).json()
     member, picks = {"X-Member-Id": made["member_id"]}, f"/api/groups/{made['group']['code']}/picks"
     group = client.post(picks, headers=member, json={"dish_id": "D0001", "quantity": 1}).json()

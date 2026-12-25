@@ -120,31 +120,31 @@ Every run uses real Gemini calls and a new user per task. When Genie shows a pre
 
 **Dataset intents**
 
-Run on 2026-12-24 17:20 UTC with gemini-3.5-flash-lite.
+Run on 2026-12-25 06:51 UTC with gemini-3.5-flash-lite.
 
 | Measure | Result |
 |---|---|
 | Task success | 40 of 40 |
 | Constraint violations | 0 |
 | Runs that errored (counted as failures) | 0 |
-| Average tool calls per task | 2.5 |
-| First reply, median and p95 | 3.5 s and 5.4 s |
-| Average cost per task | $0.0037 (paid-tier list price) |
+| Average tool calls per task | 2.4 |
+| First reply, median and p95 | 4.1 s and 7.3 s |
+| Average cost per task | $0.0043 (paid-tier list price) |
 
 **Hard set**
 
-Run on 2026-12-24 17:20 UTC with gemini-3.5-flash-lite.
+Run on 2026-12-25 06:54 UTC with gemini-3.5-flash-lite.
 
 | Measure | Result |
 |---|---|
-| Task success | 23 of 23 |
+| Task success | 27 of 27 |
 | Constraint violations | 0 |
 | Runs that errored (counted as failures) | 0 |
-| Average tool calls per task | 4.4 |
-| First reply, median and p95 | 4.2 s and 6.7 s |
-| Average cost per task | $0.0091 (paid-tier list price) |
+| Average tool calls per task | 3.7 |
+| First reply, median and p95 | 5.8 s and 8.4 s |
+| Average cost per task | $0.0086 (paid-tier list price) |
 
-**How to read these.** Both runs used MongoDB Atlas from a laptop, which adds network time to each reply. We built Genie knowing the 40 intents, so a high score there is expected. 16 of them can't be met as worded (Delhi has no chicken biryani, for example). Those pass when Genie says so and offers something safe. The hard set is small and is also ours. Models vary between runs.
+**How to read these.** Both runs used MongoDB Atlas from a laptop, which adds network time to each reply. The laptop was also low on memory for these runs, so expect quicker replies than this. We built Genie knowing the 40 intents, so a high score there is expected. 16 of them can't be met as worded (Delhi has no chicken biryani, for example). Those pass when Genie says so and offers something safe. The hard set is small and is also ours. Models vary between runs.
 
 Voice isn't part of these runs, so its cost isn't either. A 9-second spoken reply is about 210 audio tokens, roughly $0.002.
 
@@ -156,6 +156,7 @@ Voice isn't part of these runs, so its cost isn't either. A 9-second spoken repl
 - *A dropped condition.* For "two masala dosas, one cold coffee, no onion", Genie found no onion-free dosa, quietly dropped "no onion" and offered one anyway. Code now holds that limit, the server refuses such dishes, and Genie says why and still remembers the coffee.
 - *Limits stated too late.* Reading that transcript showed a wider gap: "no peanuts" said after a dish was in the cart reached the model, but not the final check. Every preview now carries all stated limits. The same change makes "increase my budget by ₹400" work.
 - *A wrong test.* We first failed "yes yes confirm confirm" on a ₹2,908 order for not showing the bill again. Genie was right to ask a second time, so we fixed the check. Later we failed an offer of two alternatives because it ended without a question mark. That check now also accepts an offer that names a real dish.
+- *A rule with side effects.* Genie used to answer sums and trivia. A rule to stick to food fixed that, but its Hinglish examples made Genie answer some English messages in Hinglish, which reading a failed transcript showed. The prompt now has one example of each language, and hard cases H24 to H27 cover both problems.
 - *The model.* On the same tasks, Gemini 3.5 Flash-Lite passed as many as 3.8 Flash in about half the time (3.8 s against 7.8 s to the first reply) at under half the cost. It is the default, and 3.8 Flash is the fallback.
 
 ## Photo credits

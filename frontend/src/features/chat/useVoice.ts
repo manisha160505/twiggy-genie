@@ -40,9 +40,16 @@ const spoken = (text: string) =>
     .replace(/^\d+ × .*?Total (₹[\d,]+) with fee and tax, (about \d+ minutes), to .*? on delivery\./m, "That's $1 in all, $2.")
     .replace(" Reply yes to confirm.", "");
 
-/** Symbols a voice would stumble over. */
+/** Symbols a voice would stumble over, and our name, which it says as a famous rival's however we spell it. */
 const readable = (text: string) =>
-  spoken(text).replace(/₹\s?([\d,]+)/g, "$1 rupees").replace(/×/g, "").replace(/\s+/g, " ").trim().slice(0, 1500);
+  spoken(text)
+    .replace(/\bTwiggy(?= (?:ka|ki|ke|ko|par|pe|se|mein|me|hai)\b)/gi, "is app")
+    .replace(/\bTwiggy(?: app\b)?/gi, "this app")
+    .replace(/₹\s?([\d,]+)/g, "$1 rupees")
+    .replace(/×/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 1500);
 
 /**
  * Speech in and out through Gemini, which copes with Hindi and Hinglish.

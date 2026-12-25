@@ -30,7 +30,7 @@ export function StartGroup() {
 
   async function start(id: string) {
     try {
-      const made = await api<{ group: { code: string }; member_id: string }>("/groups", { json: { restaurant_id: id, per_person_limit: limit ? Number(limit) : null } });
+      const made = await api<{ group: { code: string }; member_id: string }>("/groups", { json: { restaurant_id: id, per_person_limit: Number(limit) || null } });
       localStorage.setItem(memberKey(made.group.code), made.member_id);
       router.push(`/group/${made.group.code}`);
     } catch (e) {
@@ -54,8 +54,8 @@ export function StartGroup() {
         <button className="btn-quiet">Search</button>
       </form>
       <label className="mt-4 flex flex-wrap items-center gap-2 font-semibold">
-        Limit per person (₹, optional)
-        <input className="field w-28 font-normal" type="number" min={50} max={10000} value={limit} onChange={(e) => setLimit(e.target.value)} />
+        Limit per person in ₹ (optional)
+        <input className="field w-28 font-normal" inputMode="numeric" maxLength={5} placeholder="No limit" value={limit} onChange={(e) => setLimit(e.target.value.replace(/\D/g, ""))} />
         <span className="font-normal text-soft">Food only, before delivery and GST</span>
       </label>
       {error && <p role="alert" className="mt-3 text-chilli">{error}</p>}
