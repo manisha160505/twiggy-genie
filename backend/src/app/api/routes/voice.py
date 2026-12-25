@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Request
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.api.dependencies import CurrentUser, throttle
@@ -10,7 +11,7 @@ MAX_AUDIO = 1_500_000  # About 45 seconds of what the web app records
 
 
 class SpeakIn(BaseModel):
-    text: str = Field(min_length=1, max_length=600)
+    text: str = Field(min_length=1, max_length=1500)
 
 
 @router.post("/transcribe")
@@ -28,6 +29,6 @@ async def transcribe(user: CurrentUser, request: Request) -> dict:
 
 
 @router.post("/speak")
-async def speak(user: CurrentUser, data: SpeakIn) -> Response:
+async def speak(user: CurrentUser, data: SpeakIn) -> StreamingResponse:
     throttle(f"speak:{user['_id']}", 40, 60)
-    return Response(await voice.speak(data.text), media_type="audio/wav")
+    return StreamingResponse(await voice.speak(data.text), media_type="audio/l16; rate=24000; channels=1")

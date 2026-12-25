@@ -9,7 +9,7 @@ Order food by saying what you want, in Twiggy's own chat or in any assistant tha
 - **Browse** every restaurant in your city, with full menus checked against your diet and allergies
 - **Group orders**, where each friend's picks are checked against their own diet and allergies, with an optional limit per person
 - **Checkout** on the bill: change the address, and choose cash or UPI at the door
-- **Voice** in Hindi, Hinglish or English, with a natural voice reading the replies
+- **Voice** in Hindi, Hinglish or English, with a natural Indian voice reading the replies
 - Hinglish in chat, suggestions by time of day, and "my usual"
 
 **Try it:** https://twiggy-genie-phi-three.vercel.app

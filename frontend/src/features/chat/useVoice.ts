@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { api, messageOf } from "@/lib/api";
 
 const RATE = 16_000;
+const VOICE_RATE = 24_000; // What Gemini speaks in
 const LOUD = 0.015; // Quieter than this counts as silence
-const PAUSE_MS = 1_500; // Silence after speech that ends a message
+const PAUSE_MS = 1_100; // Silence after speech that ends a message
 const NOTHING_MS = 8_000; // Give up when nobody speaks
 const LONGEST_MS = 30_000;
 
@@ -39,17 +40,9 @@ const spoken = (text: string) =>
     .replace(/^\d+ × .*?Total (₹[\d,]+) with fee and tax, (about \d+ minutes), to .*? on delivery\./m, "That's $1 in all, $2.")
     .replace(" Reply yes to confirm.", "");
 
-/** Short pieces are ready sooner, so Genie starts talking while the rest is still being made. */
-function pieces(text: string): string[] {
-  const clean = spoken(text).replace(/₹\s?([\d,]+)/g, "$1 rupees").replace(/×/g, "").replace(/\s+/g, " ").trim();
-  const out: string[] = [];
-  for (const sentence of clean.match(/.+?[.?!।](?=\s|$)|.+$/g) ?? []) {
-    const last = out[out.length - 1];
-    if (last && out.length > 1 && last.length + sentence.length < 220) out[out.length - 1] = `${last}${sentence}`;
-    else out.push(sentence.trim());
-  }
-  return out.slice(0, 5).map((p) => p.slice(0, 600));
-}
+/** Symbols a voice would stumble over. */
+const readable = (text: string) =>
+  spoken(text).replace(/₹\s?([\d,]+)/g, "$1 rupees").replace(/×/g, "").replace(/\s+/g, " ").trim().slice(0, 1500);
 
 /**
  * Speech in and out through Gemini, which copes with Hindi and Hinglish.
@@ -61,13 +54,14 @@ export function useVoice(onHeard: (text: string) => void, onProblem: (message: s
   const context = useRef<AudioContext | null>(null);
   const finish = useRef<((send: boolean) => void) | null>(null); // Set while recording
   const turn = useRef(0); // Raised to cancel whatever is being recorded or said
-  const playing = useRef<AudioBufferSourceNode | null>(null);
+  const speaker = useRef<AudioContext | null>(null);
+  const talking = useRef<AbortController | null>(null);
 
   function hush() {
     turn.current += 1;
     window.speechSynthesis?.cancel();
-    playing.current?.stop();
-    playing.current = null;
+    talking.current?.abort();
+    speaker.current?.suspend();
   }
   useEffect(() => {
     setSupported("mediaDevices" in navigator && "MediaRecorder" in window);
@@ -76,6 +70,8 @@ export function useVoice(onHeard: (text: string) => void, onProblem: (message: s
       finish.current?.(false);
       context.current?.close();
       context.current = null;
+      speaker.current?.close();
+      speaker.current = null;
     };
   }, []);
 
@@ -87,6 +83,9 @@ export function useVoice(onHeard: (text: string) => void, onProblem: (message: s
     // Made inside the tap, which is what lets phones play the reply later
     const ctx = (context.current ??= new AudioContext());
     ctx.resume();
+    speaker.current?.close(); // Also drops anything still queued
+    speaker.current = new AudioContext({ sampleRate: VOICE_RATE });
+    speaker.current.resume();
     setState("listening");
     let stream: MediaStream;
     try {
@@ -146,31 +145,51 @@ export function useVoice(onHeard: (text: string) => void, onProblem: (message: s
     else onHeard(text);
   }
 
+  /** Plays the reply while the rest of it is still being made. */
   async function speak(text: string) {
-    const ctx = context.current;
-    if (!text.trim() || !ctx || finish.current) return;
-    hush();
+    const out = speaker.current;
+    const words = readable(text);
+    if (!words || !out || finish.current) return;
     const mine = turn.current;
-    const parts = pieces(text);
-    const audio = parts.map((part) =>
-      fetch("/api/voice/speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: part }) })
-        .then((r) => (r.ok ? r.arrayBuffer() : null))
-        .then((b) => b && ctx.decodeAudioData(b))
-        .catch(() => null),
-    );
-    for (const [i, loading] of audio.entries()) {
-      const sound = await loading;
-      if (mine !== turn.current) return;
-      if (!sound) return sayWithBrowser(parts.slice(i).join(" "));
-      await new Promise<void>((done) => {
-        const source = ctx.createBufferSource();
-        source.buffer = sound;
-        source.connect(ctx.destination);
-        source.onended = () => done();
-        playing.current = source;
-        source.start();
+    talking.current = new AbortController();
+    let at = 0; // When the next samples should start
+    try {
+      const r = await fetch("/api/voice/speak", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: words }),
+        signal: talking.current.signal,
       });
-      if (mine !== turn.current) return;
+      if (!r.ok || !r.body) throw new Error("No voice");
+      const reader = r.body.getReader();
+      let held = new Uint8Array(0);
+      for (let done = false; !done; ) {
+        const next = await reader.read();
+        if (mine !== turn.current) return;
+        done = next.done;
+        if (next.value) {
+          const joined = new Uint8Array(held.length + next.value.length);
+          joined.set(held);
+          joined.set(next.value, held.length);
+          held = joined;
+        }
+        const count = held.length >> 1; // Network pieces can split a sample in half
+        if (!count || (!done && count < VOICE_RATE * 0.2)) continue;
+        const bytes = new DataView(held.buffer);
+        const sound = out.createBuffer(1, count, VOICE_RATE);
+        const samples = sound.getChannelData(0);
+        for (let i = 0; i < count; i++) samples[i] = bytes.getInt16(i * 2, true) / 0x8000;
+        held = held.slice(count * 2);
+        const source = out.createBufferSource();
+        source.buffer = sound;
+        source.connect(out.destination);
+        at = Math.max(at, out.currentTime + 0.1);
+        source.start(at);
+        at += sound.duration;
+      }
+    } catch {
+      // Once Genie has started talking, a second voice would only confuse
+      if (mine === turn.current && !at) sayWithBrowser(words);
     }
   }
 

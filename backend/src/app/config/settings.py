@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-3.5-flash-lite"
     gemini_fallback_model: str = "gemini-3.8-flash"
     voice_model: str = "gemini-3.8-flash-tts"
-    voice_name: str = "Kore"
+    voice_name: str = "en-in-csagent-5"
 
     public_api_url: str = "http://localhost:8000"
     port: int = 8000  # Many hosts choose this for us
