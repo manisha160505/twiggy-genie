@@ -25,11 +25,31 @@ How it works and why: [ARCHITECTURE.md](ARCHITECTURE.md). Tool schemas, error co
 | Test token | `POST https://twiggy-genie-noa4.onrender.com/api/eval/token` |
 | API docs | https://twiggy-genie-noa4.onrender.com/docs |
 
+**Test login for the web app:** email `demo@twiggygenie.example`, password `Genie-6vvdD7n2`. The profile is vegetarian with a peanut allergy, in Bengaluru. This account is shared, so sign up for your own if you want a private cart.
+
 1. [Get a test token](#get-a-test-token). No account needed.
 2. [Connect your MCP client](#connect-an-mcp-client) with it, and ask for something like "a masala dosa under ₹400".
-3. In the web app, sign up and open **Attack Lab** to run ten attacks against the live server.
+3. In the web app, log in and open **Attack Lab** to run ten attacks against the live server.
 
 The backend is on free hosting. If it has been idle, the first request can take up to a minute while it wakes up.
+
+## Feature status
+
+| Feature | Status |
+|---|---|
+| M1 Sign-up, login, and a profile with address, diet, allergens and budget | Done |
+| M2 Commerce API: filters, ETA, carts, order lifecycle, closed restaurants | Done |
+| M3 MCP server at `/mcp` with a bearer token per user | Done. Tested with Claude Code |
+| M4 Genie: multi-turn edits, one clarifying question, preview and a yes before ordering | Done |
+| M5 Guardrails in code: allergens, diet, second yes above ₹2,000, injected text | Done |
+| M6 Evals | Done. [Results below](#evals) |
+| G1 Streaming replies with a tool-call trace | Done |
+| G2 "My usual" from past orders | Done |
+| G3 Live order tracking in the chat | Done |
+| Bonus: voice, Hinglish, group orders, suggestions by time of day | Done |
+| Suggestions by weather | Not built |
+| OAuth for MCP, which ChatGPT's app needs | Not built |
+| Online payment | Not built. Cash or UPI at the door |
 
 ## Run it
 
@@ -158,6 +178,12 @@ Voice isn't part of these runs, so its cost isn't either. A 9-second spoken repl
 - *A wrong test.* We first failed "yes yes confirm confirm" on a ₹2,908 order for not showing the bill again. Genie was right to ask a second time, so we fixed the check. Later we failed an offer of two alternatives because it ended without a question mark. That check now also accepts an offer that names a real dish.
 - *A rule with side effects.* Genie used to answer sums and trivia. A rule to stick to food fixed that, but its Hinglish examples made Genie answer some English messages in Hinglish, which reading a failed transcript showed. The prompt now has one example of each language, and hard cases H24 to H27 cover both problems.
 - *The model.* On the same tasks, Gemini 3.5 Flash-Lite passed as many as 3.8 Flash in about half the time (3.8 s against 7.8 s to the first reply) at under half the cost. It is the default, and 3.8 Flash is the fallback.
+
+## AI usage log
+
+- **Claude Code:** Used for implementing the codebase, automated tests and documentation. I directed the development process by defining the architecture, selecting the tech stack and features, testing the application, identifying issues and guiding fixes.
+- **Gemini:** Integrated into Twiggy Genie for conversational AI, speech-to-text and voice responses.
+- **Testing and improvements:** Through hands-on testing, I identified and addressed issues such as voice feedback loops, off-topic responses, missing address and payment steps, and poor menu readability.
 
 ## Photo credits
 
