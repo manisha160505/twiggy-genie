@@ -1,14 +1,38 @@
 # Architecture
 
+```mermaid
+flowchart TB
+    web["<b>Next.js web app</b><br/>chat, voice, live bill, tracking"]
+    outside["<b>Outside AI apps</b><br/>Claude Code, Cursor, Inspector"]
+    gemini["<b>Gemini</b><br/>understands and suggests"]
+
+    subgraph backend["FastAPI backend"]
+        api["<b>REST API</b><br/>login, browse, cart, groups"]
+        genie["<b>Genie agent</b><br/>orders only after a plain yes"]
+        mcp["<b>MCP server, /mcp</b><br/>10 typed tools"]
+        rules["<b>Services: every safety rule</b><br/>allergens, diet, stated limits, open restaurants,<br/>one-time confirmation id tied to the exact cart"]
+    end
+
+    db[("<b>MongoDB Atlas</b>")]
+
+    web -->|"/api proxy"| api
+    api -->|chat| genie
+    gemini <--> genie
+    genie -->|"10-minute token"| mcp
+    outside -->|"user's token"| mcp
+    mcp --> rules
+    api --> rules
+    rules --> db
+
+    classDef safety fill:#d1fae5,stroke:#047857,color:#064e3b
+    classDef door fill:#ffedd5,stroke:#c2410c,color:#7c2d12
+    class rules safety
+    class mcp door
 ```
-Browser ── Next.js ──/api proxy──> FastAPI ── Genie agent ──HTTP + user token──┐
-                                      │                                        │
-Claude, Cursor, Inspector, evals ─────┼──────────── bearer token ───────────> /mcp
-                                      │                                        │
-                                      └────> services: catalog, cart, orders, guardrails, groups
-                                                               │
-                                                        repositories ──> MongoDB Atlas
-```
+
+- **Orange** is the one door every AI uses, Genie included. **Green** is where an order is allowed or refused.
+- The website's own buttons use the REST API, which goes through the same checks.
+- Not drawn: the REST API also calls Gemini for speech, and a simulator in the backend moves orders from placed to delivered.
 
 **The rule everything follows:** safety lives in `services/`, below the MCP layer. Genie is an ordinary MCP client that connects to `/mcp` over HTTP with a ten-minute token for the current user. It has no private route to an order, so a rule that holds for Genie holds for every other client.
 
