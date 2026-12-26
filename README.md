@@ -113,7 +113,7 @@ Refusals are tool errors that start with a stable code, such as `ALLERGEN_BLOCKE
 ```bash
 cd backend
 .venv/Scripts/python evals/run_evals.py              # all 40 intents from the dataset
-.venv/Scripts/python evals/run_evals.py --set hard   # 23 multi-turn and adversarial cases of our own
+.venv/Scripts/python evals/run_evals.py --set hard   # 27 multi-turn and adversarial cases of our own
 ```
 
 Every run uses real Gemini calls and a new user per task. When Genie shows a preview, the script says yes and checks that an order follows. Results are judged from the dataset files, not from the server's own safety flags. Full transcripts are in `backend/evals/results/`.
